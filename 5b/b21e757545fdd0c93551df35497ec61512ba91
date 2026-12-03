@@ -1,0 +1,30 @@
+examples/parallel-sim/.scalafmt.conf
+  s_215175bd5bd0f2::t_171f1ff637b19a 1-2
+examples/parallel-sim/build.mill
+  s_215175bd5bd0f2::t_171f1ff637b19a 1-32
+examples/parallel-sim/src/SweepHarness.scala
+  s_215175bd5bd0f2::t_0aff54cf1924e8 1-270
+examples/parallel-sim/src/Design.scala
+  s_215175bd5bd0f2::t_67aff7ecd01aa9 1-69
+examples/parallel-sim/.gitignore
+  s_215175bd5bd0f2::t_a716737b610da2 1
+examples/parallel-sim/src/RocketChip.scala
+  s_215175bd5bd0f2::t_171f1ff637b19a 1-143,146-152,154-168,175-222,225-323
+  s_215175bd5bd0f2::t_680214d15a4dfb 144-145,153,169-174,223-224
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5bb21e757545fdd0c93551df35497ec61512ba91",
+  "prompts": {},
+  "sessions": {
+    "s_215175bd5bd0f2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "485a5c95-3db5-4e74-b92d-b215e8c75bde",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Bonomolo <hbono@berkeley.edu>"
+    }
+  }
+}
