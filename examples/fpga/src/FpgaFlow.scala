@@ -96,20 +96,47 @@ object FpgaFlow {
       simBinary: os.Path,
       hex: os.Path,
       timeoutMs: Int = 20,
-      expect: String = "Hello world chip"
+      expect: String = "Hello world chip",
+      fail: String = "TEST FAIL"
   ): SimResult = {
     val runDir = simBinary / os.up / os.up / "run" / hex.baseName
     os.remove.all(runDir)
     os.makeDir.all(runDir)
     os.copy(hex, runDir / "bram.hex")
+    val start = System.nanoTime()
     val res = os.proc(
       simBinary,
       s"+timeout_ms=$timeoutMs",
-      s"+expect=$expect"
+      s"+expect=$expect",
+      s"+fail=$fail"
     ).call(cwd = runDir, check = false, mergeErrIntoOut = true)
     val out = res.out.text()
     os.write(runDir / "sim.log", out)
+    os.write(runDir / "walltime_s", f"${(System.nanoTime() - start) / 1e9}%.3f")
     SimResult(res.exitCode == 0 && out.contains("[tb] PASS"), out, runDir)
+  }
+
+  /** Run many BRAM images on one compiled simulator, `parallelism` at a
+    * time, each in its own run directory. Results come back in input order.
+    */
+  def runMany(
+      simBinary: os.Path,
+      hexes: Seq[os.Path],
+      parallelism: Int = Runtime.getRuntime.availableProcessors,
+      timeoutMs: Int = 20,
+      expect: String = "Hello world chip",
+      fail: String = "TEST FAIL"
+  ): Seq[(os.Path, SimResult)] = {
+    import scala.concurrent._
+    import scala.concurrent.duration.Duration
+    val pool = java.util.concurrent.Executors.newFixedThreadPool(parallelism)
+    implicit val ec: ExecutionContext = ExecutionContext.fromExecutor(pool)
+    try {
+      val futures = hexes.map { hex =>
+        Future(hex -> runVerilatorSim(simBinary, hex, timeoutMs, expect, fail))
+      }
+      Await.result(Future.sequence(futures), Duration.Inf)
+    } finally pool.shutdown()
   }
 
   /** Assemble a self-contained Vivado bundle in `build/vivado/`:
