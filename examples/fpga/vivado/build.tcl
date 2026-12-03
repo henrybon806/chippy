@@ -39,6 +39,9 @@ foreach line [split [read $fl] "\n"] {
   if {$f eq ""} continue
   # The latch-based clock gate is replaced for the FPGA (see EICG_wrapper_fpga.v).
   if {[file tail $f] eq "EICG_wrapper.v"} continue
+  # Simulation-only assertion checkers: they reference signals by hierarchical
+  # name and only make sense when bound in by the simulator.
+  if {[string match "verification/*" [string trimleft $f "./"]]} continue
   set path [file join rtl $f]
   if {[file extension $path] eq ".sv"} {
     read_verilog -sv $path
