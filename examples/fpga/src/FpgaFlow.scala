@@ -112,12 +112,44 @@ object FpgaFlow {
     SimResult(res.exitCode == 0 && out.contains("[tb] PASS"), out, runDir)
   }
 
+  /** Assemble a self-contained Vivado bundle in `build/vivado/`:
+    * RTL, the BRAM image, FPGA-only Verilog, constraints and TCL scripts.
+    * Copy that one directory to any Linux machine with Vivado and run
+    * `vivado -mode batch -source build.tcl` inside it.
+    */
+  def prepareVivado(fpgaDir: os.Path, program: String): os.Path = {
+    val hex = buildSoftware(fpgaDir, program)
+    val bundle = fpgaDir / "build" / "vivado"
+    os.remove.all(bundle)
+    os.makeDir.all(bundle)
+    EmitFpgaTop.emit(bundle / "rtl")
+    // $readmemh("bram.hex") is relative; Vivado looks in the run directory,
+    // so put the image there and next to the memory module.
+    os.copy(hex, bundle / "bram.hex")
+    os.copy(hex, bundle / "rtl" / "bram.hex")
+    for (f <- Seq("FpgaMmcm.v", "EICG_wrapper_fpga.v"))
+      os.copy(fpgaDir / "vsrc" / f, bundle / f)
+    for (f <- os.list(fpgaDir / "vivado"))
+      os.copy(f, bundle / f.last)
+    bundle
+  }
+
   /** The whole Part 1 simulation flow: software -> RTL -> Verilator -> run. */
   def simulate(fpgaDir: os.Path, program: String, timeoutMs: Int = 20): SimResult = {
     val hex = buildSoftware(fpgaDir, program)
     val rtlDir = emitRtl(fpgaDir)
     val sim = buildVerilatorSim(fpgaDir, rtlDir)
     runVerilatorSim(sim, hex, timeoutMs)
+  }
+}
+
+/** `./mill -i examples.fpga.runMain examples.fpga.PrepareVivado [program]` */
+object PrepareVivado {
+  def main(args: Array[String]): Unit = {
+    val program = args.headOption.getOrElse("hello")
+    val bundle = FpgaFlow.prepareVivado(FpgaFlow.defaultFpgaDir, program)
+    println(s"Vivado bundle ready: $bundle")
+    println(s"  cd $bundle && vivado -mode batch -source build.tcl")
   }
 }
 
