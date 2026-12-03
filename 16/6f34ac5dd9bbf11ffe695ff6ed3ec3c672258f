@@ -1,0 +1,21 @@
+examples/parallel-sim/src/Sweep.scala
+  s_215175bd5bd0f2::t_23595683c89e6a 1-132,136-143,145-150,153-154,156-162,165-269,271,274-445
+  s_215175bd5bd0f2::t_982c4c3a4df850 270,272-273
+  s_215175bd5bd0f2::t_8ee9a01a9e73e5 133-135,144,151-152,155,163-164
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "166f34ac5dd9bbf11ffe695ff6ed3ec3c672258f",
+  "prompts": {},
+  "sessions": {
+    "s_215175bd5bd0f2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "485a5c95-3db5-4e74-b92d-b215e8c75bde",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Bonomolo <hbono@berkeley.edu>"
+    }
+  }
+}
