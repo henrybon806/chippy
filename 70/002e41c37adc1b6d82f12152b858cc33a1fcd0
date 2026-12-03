@@ -1,0 +1,24 @@
+examples/parallel-sim/src/ExampleSweep.scala
+  s_215175bd5bd0f2::t_a716737b610da2 1-19
+examples/parallel-sim/test/src/ParallelSimSpec.scala
+  s_215175bd5bd0f2::t_a716737b610da2 1-10,12-18,20-60
+  s_215175bd5bd0f2::t_cb0f0ae8500e64 11,19
+examples/parallel-sim/README.md
+  s_215175bd5bd0f2::t_650aaeaf52b75f 5-124
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "70002e41c37adc1b6d82f12152b858cc33a1fcd0",
+  "prompts": {},
+  "sessions": {
+    "s_215175bd5bd0f2": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "485a5c95-3db5-4e74-b92d-b215e8c75bde",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Bonomolo <hbono@berkeley.edu>"
+    }
+  }
+}
