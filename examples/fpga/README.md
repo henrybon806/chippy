@@ -208,6 +208,70 @@ without libc (`-march=rv64imac`), so any bare-metal RISC-V GCC works. To add ano
 | Garbled characters on a real board | baud mismatch: the core clock and `coreFreqMHz` disagree |
 | Nothing on a real board | try the other USB serial port; press RESET after opening it; check LD4 and LD5 are on |
 
+## Part 2: benchmarks
+
+Everything here runs on `FpgaTop` in Verilator. With no board, "FPGA" numbers are emulated. Because
+the FPGA runs the same RTL cycle for cycle, cycle counts on a real board would be identical; only
+wall-clock time changes (cycles ÷ 50 MHz).
+
+### riscv-tests (correctness)
+
+```sh
+./mill -i examples.fpga.runMain examples.fpga.RunRiscvTests [name-filter]
+```
+
+`software/riscv-tests/Makefile` fetches riscv-tests at a pinned commit into `build/src/` and patches
+its bare-metal environment (`patch_env.py`) so each test prints `TEST PASS` or `TEST FAIL <n>` on
+the UART instead of writing HTIF's `tohost`. It then builds the `-p-` tests of every suite this core
+implements. The runner runs all of them on one compiled simulator, one per CPU core at a time, and
+writes `build/results/riscv-tests.csv`.
+
+| Suites | Tests | Result |
+| --- | --- | --- |
+| rv64ui, um, ua, uc, uf, ud, mi, si, Zba, Zbb, Zbs | 175 | **174 pass, 1 expected failure** |
+
+The expected failure is `rv64ui-p-ma_data`. Rocket traps on misaligned loads and stores, which the
+ISA allows, and the bare `-p-` environment has no handler to emulate them, so the test reports an
+unexpected exception (`TEST FAIL 0x539` = 1337). It is reported as `XFAIL`; the run fails if it
+ever starts passing or if any other test doesn't pass. The full suite takes about 1 minute on
+8 cores.
+
+### Resource utilization (estimate)
+
+Without Vivado, `yosys/estimate.sh` synthesizes the same source set as `vivado/build.tcl` for
+Xilinx 7-series with Yosys (`synth_xilinx`). It takes about 2.5 minutes:
+
+```sh
+./mill -i examples.fpga.runMain examples.fpga.PrepareVivado hello
+examples/fpga/yosys/estimate.sh            # -> build/vivado/yosys/utilization.txt
+```
+
+| Resource | FpgaTop (Yosys 0.71) | Arty A7-100T | Use |
+| --- | --- | --- | --- |
+| LUTs (logic) | 41,577 | 63,400 | 66% |
+| LUTs as RAM (RAM32M/RAM64M/RAM64X1S) | ~1,660 | (part of the above) | ~3% |
+| Flip-flops | 16,784 | 126,800 | 13% |
+| Block RAM (RAMB36 equivalent) | 96.5 | 135 | 71% |
+| DSP48E1 | 19 | 240 | 8% |
+
+**It should fit.** This is an estimate: Vivado usually maps to somewhat different counts, and there
+is no place and route or timing here, so **the achieved clock is still unknown** until a Vivado run.
+BRAM accounts for 256 KiB of main memory (64 RAMB36), the 64 KiB L2, the 2 × 32 KiB L1s, and tags.
+
+### Cycle counts: FPGA vs RTL simulation
+
+Here, the "FPGA" *is* RTL simulation of the FPGA top, so the two match exactly by construction. On a
+real board the counts would also match, because the FPGA runs the same RTL cycle for cycle, with
+the caveat that BRAM starts initialized while simulated registers start at zero. Comparing
+against `examples/rocket-config`'s ASIC-style configuration (512 KiB L2, serial-TL memory) is
+still to do. Its simulation needs VCS or a Verilator harness with `libfesvr`, which isn't set up
+here.
+
+### Embench
+
+**Pending.** Embench needs a newlib C/math library, and the Homebrew `riscv64-elf-gcc` used so far
+has none. Next step: a RISC-V toolchain with newlib.
+
 ## Next steps
 
 - **Run Vivado** (lab server or AWS) to get real utilization and timing, then fix anything it finds.
