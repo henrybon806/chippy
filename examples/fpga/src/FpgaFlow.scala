@@ -37,16 +37,42 @@ object FpgaFlow {
       .filter(_.nonEmpty)
       .map(l => rtlDir / os.RelPath(l.stripPrefix("./")))
 
-  /** Compile the board-level testbench with Verilator. Returns the binary. */
-  def buildVerilatorSim(fpgaDir: os.Path, rtlDir: os.Path): os.Path = {
+  /** Assertion checkers (TileLink monitors, core asserts) that firtool puts
+    * in `verification/` and leaves out of `filelist.f`. Including the
+    * top-level bind file switches them on in simulation; Vivado never sees
+    * them.
+    */
+  def assertionSources(rtlDir: os.Path): Seq[os.Path] = {
+    val vdir = rtlDir / "verification"
+    val checkers = os
+      .walk(vdir / "assert")
+      .filter(f => f.ext == "sv" && !f.last.startsWith("layers-"))
+    checkers :+ (vdir / "assert" / "layers-FpgaTop-Verification-Assert.sv")
+  }
+
+  /** Compile the board-level testbench with Verilator. Returns the binary.
+    *
+    * @param assertions also compile in the RTL assertions, so any TileLink
+    *                   protocol violation or core assertion stops the sim.
+    */
+  def buildVerilatorSim(
+      fpgaDir: os.Path,
+      rtlDir: os.Path,
+      assertions: Boolean = true
+  ): os.Path = {
     val simDir = fpgaDir / "build" / "sim"
     os.remove.all(simDir)
     os.makeDir.all(simDir)
-    val files = rtlSources(rtlDir) ++ Seq(
-      fpgaDir / "vsrc" / "FpgaMmcm_sim.v",
-      fpgaDir / "vsrc" / "FpgaTopTb.sv"
+    val files = rtlSources(rtlDir) ++
+      (if (assertions) assertionSources(rtlDir) else Nil) ++ Seq(
+        fpgaDir / "vsrc" / "FpgaMmcm_sim.v",
+        fpgaDir / "vsrc" / "FpgaTopTb.sv"
+      )
+    val incDirs = Seq(rtlDir / "verification", rtlDir / "verification" / "assert")
+    os.write(
+      simDir / "files.f",
+      (incDirs.map(d => s"+incdir+$d") ++ files.map(_.toString)).mkString("\n")
     )
-    os.write(simDir / "files.f", files.map(_.toString).mkString("\n"))
     os.proc(
       "verilator",
       "--binary",
