@@ -37,18 +37,13 @@ object FpgaFlow {
       .filter(_.nonEmpty)
       .map(l => rtlDir / os.RelPath(l.stripPrefix("./")))
 
-  /** Assertion checkers (TileLink monitors, core asserts) that firtool puts
-    * in `verification/` and leaves out of `filelist.f`. Including the
-    * top-level bind file switches them on in simulation; Vivado never sees
-    * them.
+  /** The bind file that switches on the assertion checkers (TileLink
+    * monitors, core asserts). `filelist.f` lists the checker modules but not
+    * this file, so without it they are compiled but never instantiated.
+    * Vivado never sees it, and the checkers are empty under `SYNTHESIS`.
     */
-  def assertionSources(rtlDir: os.Path): Seq[os.Path] = {
-    val vdir = rtlDir / "verification"
-    val checkers = os
-      .walk(vdir / "assert")
-      .filter(f => f.ext == "sv" && !f.last.startsWith("layers-"))
-    checkers :+ (vdir / "assert" / "layers-FpgaTop-Verification-Assert.sv")
-  }
+  def assertionSources(rtlDir: os.Path): Seq[os.Path] =
+    Seq(rtlDir / "verification" / "assert" / "layers-FpgaTop-Verification-Assert.sv")
 
   /** Compile the board-level testbench with Verilator. Returns the binary.
     *
