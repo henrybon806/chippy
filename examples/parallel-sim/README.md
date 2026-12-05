@@ -134,6 +134,54 @@ uses, can't build in a directory whose path contains a space. So if the checkout
 one, the output goes to `~/.cache/chippy-parallel-sim/sweeps/<timestamp>/` instead, and
 `Sweep.run` rejects an `outDir` that contains whitespace.
 
+## Part 2: benchmarks
+
+`test/src/BenchmarkSpec.scala` runs real workloads over an 8-point cache sweep
+(`PerfSweep.designs`): L1 I$ and D$ of 4, 8, 16 and 32 KiB each, with a 128 or 512 KiB L2.
+`l1-32k-l2-512k` is `rocket-config`'s caches and the reference for relative numbers.
+
+```bash
+# 1. Build the workloads: riscv-tests ISA tests and benchmarks, Embench-IoT 1.0
+examples/parallel-sim/software/benchmarks.sh      # -> ~/.cache/chippy-parallel-sim/bench
+
+# 2. Run them (needs $RISCV for fesvr and spike)
+./mill examples.parallel-sim.test -z "passes the riscv-tests ISA tests"
+./mill examples.parallel-sim.test -z "runs riscv-tests and Embench"
+./mill examples.parallel-sim.test -z "measures parallel speedup"
+
+# 3. Tables and plots (needs matplotlib)
+python3 examples/parallel-sim/software/plot_results.py <bench results.csv> [<speedup.csv>]
+```
+
+Results go to `~/.cache/chippy-parallel-sim/part2/` (`PARSIM_PART2_DIR`), and simulators are cached
+in its `builds/`, so each design is compiled once across all three tests. The benchmark test checks
+more than the exit code: every benchmark must print its timed region's counters, and its
+instruction count (`minstret`) must match spike exactly. Instruction counts don't depend on the
+caches, so a mismatch means the run is broken. (An earlier sweep had runs that exited 0 after a few
+thousand cycles without running the benchmark, which an exit-code check alone missed.)
+
+### Results
+
+Measured on a 12-core Apple Silicon laptop, Verilator 5.054, 10 simulations at once. Full table:
+[`results/summary.md`](results/summary.md); raw cycle counts: [`results/cycles.csv`](results/cycles.csv).
+
+- **Correctness.** All 135 ISA tests pass on all 8 designs except `rv64ui-p-ma_data` (it expects
+  misaligned accesses to work; Rocket traps and the bare `-p-` environment has no handler). All
+  232 benchmark runs (8 designs x 29 benchmarks) pass, and all 28 that print counters retire
+  exactly as many instructions as on spike.
+- **L1 size matters, L2 size doesn't** (for these workloads). Geomean cycles relative to the
+  reference: 1.156 with 4 KiB L1s, 1.075 with 8 KiB, 1.015 with 16 KiB. Going from a 512 KiB to a
+  128 KiB L2 changes no benchmark by more than 3.4%: every working set fits in 128 KiB.
+- **A few benchmarks carry most of the effect.** With 4 KiB L1s, rsort is 2.65x slower and nsichneu
+  2.57x, then cubic 1.47x, nettle-sha256 1.42x, spmv 1.39x, mm 1.34x, nettle-aes 1.30x. Eight
+  benchmarks (dhrystone, slre, st, minver, crc32, ud, aha-mont64, statemate) change by under 1%.
+- **Throughput.** The 232 runs add up to 9.6 hours of simulation and finished in 58.5 minutes.
+  Reusing each design's simulator across all 29 benchmarks needs 8 Verilator builds (about a
+  minute each) instead of 232.
+
+![L1 sweep](results/l1_sweep.png)
+![Per benchmark](results/per_benchmark.png)
+
 ## Notes
 
 - **Verilator needs its own `SimTSI`.** chippy's `SimTSI.cc` reads the Verilog `string argv[]`
@@ -165,9 +213,13 @@ one, the output goes to `~/.cache/chippy-parallel-sim/sweeps/<timestamp>/` inste
   for `ProgramSimTSI`.
 - `src/Design.scala`: `CacheParams` and `DesignPoint`.
 - `src/Sweep.scala`: `Sweep.run`, the per-backend build scripts, and the results writers.
-- `src/ExampleSweep.scala`: the four example designs.
+- `src/ExampleSweep.scala`: the four example designs, and `PerfSweep`, the 8-point Part 2 sweep.
 - `test/src/ParallelSimSpec.scala`: the elaboration test and the example sweep.
-- `software/`: smoke-test programs (`exit0`, `exit3`) that need no libgloss-htif.
+- `software/`: smoke-test programs (`exit0`, `exit3`) that need no libgloss-htif;
+  `benchmarks.sh` (builds the Part 2 workloads, with `embench/` board support),
+  `spike_ref.sh` (spike's counters for every benchmark, as CSV) and `plot_results.py`.
+- `test/src/BenchmarkSpec.scala`: the Part 2 ISA, benchmark and speedup tests.
+- `results/`: the Part 2 tables and plots.
 
 The sweep code lives here for now because examples build against the published `chippy`
 artifact. Once it settles, the generic parts (`Sweep`, `Backend`, `SweepOptions`) move to
