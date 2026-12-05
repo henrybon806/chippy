@@ -43,6 +43,12 @@ object Backend {
   * @param fast               preload the binary with `+loadmem` instead of
   *                           writing it over TSI (much faster boot)
   * @param plusArgs           extra plusargs for every simulation
+  * @param buildCache         if set, designs are built under
+  *                           `buildCache/<design>-<key>` instead of `outDir`,
+  *                           and reused by later sweeps when the key matches.
+  *                           The key covers the design's parameters and the
+  *                           backend options but not the harness or chippy
+  *                           sources: clear the cache after changing those.
   * @param assertions         compile the Chisel verification layer (TileLink
   *                           monitors and other `assert`s). Off by default:
   *                           it slows simulation, and testchipip's TSI RAM
@@ -57,6 +63,7 @@ case class SweepOptions(
     buildTimeout: FiniteDuration = 2.hours,
     fast: Boolean = false,
     plusArgs: Seq[String] = Seq.empty,
+    buildCache: Option[Path] = None,
     assertions: Boolean = false
 ) {
   require(buildParallelism > 0 && runParallelism > 0, "parallelism must be positive")
@@ -79,6 +86,11 @@ object RunStatus {
   *                     every run of the design)
   * @param wallSeconds  time this simulation took
   * @param log          the simulation's log, or the build log if the build failed
+  * @param buildStart   when this design's build started (Unix time, seconds)
+  * @param runStart     when this simulation started (Unix time, seconds)
+  * @param metrics      counters the program printed as `name = N` lines, such
+  *                     as the `mcycle` and `minstret` of a benchmark's timed
+  *                     region (riscv-tests' setStats format)
   */
 case class RunResult(
     design: DesignPoint,
@@ -87,7 +99,10 @@ case class RunResult(
     cycles: Option[Long],
     buildSeconds: Double,
     wallSeconds: Double,
-    log: Path
+    log: Path,
+    metrics: Map[String, Long] = Map.empty,
+    buildStart: Double = 0.0,
+    runStart: Double = 0.0
 ) {
   def passed: Boolean = status == RunStatus.Passed
 }
@@ -151,14 +166,14 @@ object Sweep {
     val sweepStart = System.nanoTime()
     try {
       val perDesign: Seq[Future[Seq[RunResult]]] = designs.map { design =>
-        Future(build(design, options))(buildEc).flatMap { built =>
+        Future { val t = now(); (t, build(design, options)) }(buildEc).flatMap { case (buildStart, built) =>
           val runs = binaries.map { binary =>
             built match {
               case Right((sim, buildSeconds)) =>
-                Future(simulate(design, sim, binary, buildSeconds, options))
+                Future(simulate(design, sim, binary, buildSeconds, options).copy(buildStart = buildStart))
               case Left((buildLog, buildSeconds)) =>
                 Future.successful(
-                  RunResult(design, binary, RunStatus.BuildFailed, None, buildSeconds, 0.0, buildLog)
+                  RunResult(design, binary, RunStatus.BuildFailed, None, buildSeconds, 0.0, buildLog, buildStart = buildStart)
                 )
             }
           }
@@ -190,15 +205,34 @@ object Sweep {
   // Chisel elaboration is not guaranteed thread-safe: one design at a time.
   private val elaborationLock = new Object
 
+  /** Build-cache key: everything about a design's simulator that a sweep's
+    * options decide. */
+  def buildKey(design: DesignPoint, options: SweepOptions): String = {
+    val spec = s"${design.cache}|${options.backend}|fast=${options.fast}|assertions=${options.assertions}"
+    java.security.MessageDigest
+      .getInstance("SHA-256")
+      .digest(spec.getBytes("UTF-8"))
+      .take(6)
+      .map(b => f"${b & 0xff}%02x")
+      .mkString
+  }
+
   /** Elaborate and compile one design. Right(simulator, seconds) on success,
     * Left(build log, seconds) on failure. */
   private def build(design: DesignPoint, options: SweepOptions): Either[(Path, Double), (Path, Double)] = {
     val start = System.nanoTime()
     def elapsed = (System.nanoTime() - start) / 1e9
-    val dir = designDir(options.outDir, design)
+    val dir = options.buildCache match {
+      case Some(cache) => cache / s"${design.name}-${buildKey(design, options)}"
+      case None        => designDir(options.outDir, design)
+    }
     val rtlDir = dir / "rtl"
     val simDir = dir / "sim"
     val buildLog = simDir / "build.log"
+    if (options.buildCache.isDefined && os.exists(simDir / "simulation")) {
+      log(s"[${design.name}] reusing $simDir")
+      return Right((simDir / "simulation", 0.0))
+    }
     os.remove.all(dir)
     os.makeDir.all(rtlDir)
     os.makeDir.all(simDir)
@@ -274,6 +308,7 @@ object Sweep {
     os.symlink(dir / SweepHarness.programFile, binary)
 
     val args = SimScripts.runArgs(options.backend, options.fast) ++ options.plusArgs
+    val runStart = now()
     val start = System.nanoTime()
     val exitCode =
       try {
@@ -301,11 +336,15 @@ object Sweep {
     }
 
     val timedOut = exitCode.isEmpty || wallSeconds >= options.runTimeout.toSeconds
+    val text = if (os.exists(simLog)) os.read(simLog) else ""
+    val metrics = text.linesIterator.flatMap {
+      case Sweep.MetricLine(name, value) => value.toLongOption.map(name -> _)
+      case _                             => None
+    }.toMap
     val (status, cycles) = exitCode match {
       case _ if timedOut => (RunStatus.TimedOut, None)
       case None          => (RunStatus.Failed, None)
       case Some(code) =>
-        val text = if (os.exists(simLog)) os.read(simLog) else ""
         val cycles = text.linesIterator
           .collectFirst {
             case l if l.trim.startsWith(SweepHarness.cyclesTag) =>
@@ -319,34 +358,53 @@ object Sweep {
     }
     log(
       f"[${design.name}] ${binaryName(binary)}: ${status.name}" +
-        cycles.map(c => s", $c cycles").getOrElse("") + f" ($wallSeconds%.1f s)"
+        cycles.map(c => s", $c cycles").getOrElse("") +
+        metrics.get("mcycle").map(c => s", mcycle $c").getOrElse("") + f" ($wallSeconds%.1f s)"
     )
-    RunResult(design, binary, status, cycles, buildSeconds, wallSeconds, simLog)
+    RunResult(design, binary, status, cycles, buildSeconds, wallSeconds, simLog, metrics, runStart = runStart)
   }
 
   private def log(msg: String): Unit = synchronized { println(s"[sweep] $msg") }
+
+  private def now(): Double = System.currentTimeMillis() / 1000.0
+
+  /** A `name = N` line, as riscv-tests' setStats prints counters. */
+  private val MetricLine = """^\s*([A-Za-z_][A-Za-z0-9_]*) = (\d+)\s*$""".r
+
+  /** Suite of a binary: the name of the directory it is in. */
+  def suiteName(binary: Path): String = (binary / os.up).last
 
   // ---------------------------------------------------------------------------
   // Results
   // ---------------------------------------------------------------------------
 
-  private def rowColumns(r: RunResult): Seq[(String, String)] =
+  private def metricNames(results: Seq[RunResult]): Seq[String] =
+    results.flatMap(_.metrics.keys).distinct.sorted
+
+  private def rowColumns(r: RunResult, metrics: Seq[String]): Seq[(String, String)] =
     Seq("design" -> r.design.name) ++
       r.design.cache.columns ++
       Seq(
+        "suite" -> suiteName(r.binary),
         "binary" -> binaryName(r.binary),
         "status" -> r.status.name,
-        "cycles" -> r.cycles.map(_.toString).getOrElse(""),
+        "cycles" -> r.cycles.map(_.toString).getOrElse("")
+      ) ++
+      metrics.map(m => m -> r.metrics.get(m).map(_.toString).getOrElse("")) ++
+      Seq(
         "build_seconds" -> f"${r.buildSeconds}%.2f",
         "wall_seconds" -> f"${r.wallSeconds}%.2f",
+        "build_start" -> f"${r.buildStart}%.3f",
+        "run_start" -> f"${r.runStart}%.3f",
         "log" -> r.log.toString
       )
 
   def writeCsv(path: Path, results: Seq[RunResult]): Unit = {
     def quote(s: String) =
       if (s.exists(c => c == ',' || c == '"' || c == '\n')) "\"" + s.replace("\"", "\"\"") + "\"" else s
-    val header = rowColumns(results.head).map(_._1)
-    val rows = results.map(r => rowColumns(r).map(c => quote(c._2)).mkString(","))
+    val metrics = metricNames(results)
+    val header = rowColumns(results.head, metrics).map(_._1)
+    val rows = results.map(r => rowColumns(r, metrics).map(c => quote(c._2)).mkString(","))
     os.write.over(path, (header.mkString(",") +: rows).mkString("", "\n", "\n"), createFolders = true)
   }
 
@@ -367,14 +425,15 @@ object Sweep {
 
   def writeJson(path: Path, results: Seq[RunResult], options: SweepOptions, sweepSeconds: Double): Unit = {
     // Numeric columns are written as numbers, everything else as strings.
+    val metrics = metricNames(results)
     val numeric = Set(
       "l1i_sets", "l1i_ways", "l1i_kb", "l1d_sets", "l1d_ways", "l1d_kb",
-      "l2_kb", "l2_ways", "cycles", "build_seconds", "wall_seconds"
-    )
+      "l2_kb", "l2_ways", "cycles", "build_seconds", "wall_seconds", "build_start", "run_start"
+    ) ++ metrics
     def value(k: String, v: String) =
       if (numeric(k)) (if (v.isEmpty) "null" else v) else jsonString(v)
     val rows = results.map { r =>
-      rowColumns(r).map { case (k, v) => s"${jsonString(k)}: ${value(k, v)}" }.mkString("    {", ", ", "}")
+      rowColumns(r, metrics).map { case (k, v) => s"${jsonString(k)}: ${value(k, v)}" }.mkString("    {", ", ", "}")
     }
     val json =
       s"""{
