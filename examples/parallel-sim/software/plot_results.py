@@ -2,11 +2,12 @@
 """Turn the Part 2 sweep outputs into the tables and plots in results/.
 
 Usage:
-  software/plot_results.py BENCH_RESULTS_CSV [SPEEDUP_CSV] [OUT_DIR]
+  software/plot_results.py BENCH_RESULTS_CSV [LABEL=SPEEDUP_CSV,...] [OUT_DIR]
 
 BENCH_RESULTS_CSV is the results.csv of the "runs riscv-tests and Embench over
-the cache sweep" test, SPEEDUP_CSV the speedup.csv of "measures parallel
-speedup". OUT_DIR defaults to examples/parallel-sim/results. Needs matplotlib.
+the cache sweep" test. Each SPEEDUP_CSV is the speedup.csv of a "measures
+parallel speedup" run, drawn as one line named LABEL. OUT_DIR defaults to
+examples/parallel-sim/results. Needs matplotlib.
 
 Performance is the benchmark's timed region (mcycle) where it prints one, and
 the whole run (the harness's cycle count) for mm, which does not.
@@ -132,23 +133,31 @@ def plot_per_benchmark(out, rel, binaries):
     plt.close(fig)
 
 
-def plot_speedup(out, path):
-    rows = list(csv.DictReader(open(path)))
-    ps = [int(r["parallelism"]) for r in rows]
-    sp = [float(r["speedup"]) for r in rows]
+def plot_speedup(out, specs):
+    """specs: [(label, speedup.csv path)], one line each, in categorical order."""
+    colors = ["#257de0", "#f47230"]
     fig, ax = plt.subplots(figsize=(6.4, 4))
     style(ax)
-    ax.plot(ps, ps, color=TEXT2, linewidth=1, linestyle="--")
-    ax.annotate("ideal", (ps[-1], ps[-1]), xytext=(-4, 4), textcoords="offset points",
+    top = 1
+    for (label, path), color in zip(specs, colors):
+        rows = list(csv.DictReader(open(path)))
+        ps = [int(r["parallelism"]) for r in rows]
+        sp = [float(r["speedup"]) for r in rows]
+        top = max(top, max(ps))
+        ax.plot(ps, sp, color=color, linewidth=2, marker="o", markersize=7,
+                markeredgecolor="white", markeredgewidth=2, label=label)
+        best = max(range(len(sp)), key=lambda k: sp[k])
+        ax.annotate(f"{sp[best]:.1f}×", (ps[best], sp[best]), xytext=(0, 9), textcoords="offset points",
+                    ha="center", color=TEXT, fontsize=9)
+    ax.plot([1, top], [1, top], color=TEXT2, linewidth=1, linestyle="--")
+    ax.annotate("ideal", (top, top), xytext=(-4, -12), textcoords="offset points",
                 ha="right", color=TEXT2, fontsize=9)
-    ax.plot(ps, sp, color=L2_COLORS[128], linewidth=2, marker="o", markersize=7,
-            markeredgecolor="white", markeredgewidth=2)
-    ax.annotate(f"{sp[-1]:.1f}×", (ps[-1], sp[-1]), xytext=(6, 0), textcoords="offset points",
-                color=TEXT, fontsize=9, va="center")
-    ax.set_xticks(ps)
+    ax.set_xticks(sorted({int(r["parallelism"]) for _, p in specs for r in csv.DictReader(open(p))}))
     ax.set_xlabel("simulations run at once", color=TEXT)
     ax.set_ylabel("speedup over one at a time", color=TEXT)
-    ax.set_title("Parallel speedup (12 Embench and riscv-tests programs)", color=TEXT, loc="left", fontsize=11)
+    ax.set_title("Parallel speedup on a 12-core laptop (6 performance + 6 efficiency cores)",
+                 color=TEXT, loc="left", fontsize=10)
+    ax.legend(frameon=False, labelcolor=TEXT, loc="upper left")
     fig.tight_layout()
     fig.savefig(os.path.join(out, "speedup.png"), dpi=200)
     plt.close(fig)
@@ -165,7 +174,7 @@ def main():
     plot_l1_sweep(out, rel, meta, designs)
     plot_per_benchmark(out, rel, binaries)
     if len(sys.argv) > 2 and sys.argv[2]:
-        plot_speedup(out, sys.argv[2])
+        plot_speedup(out, [tuple(spec.split("=", 1)) for spec in sys.argv[2].split(",")])
     print(f"wrote {os.path.abspath(out)}")
 
 

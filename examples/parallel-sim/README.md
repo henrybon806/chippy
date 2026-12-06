@@ -150,7 +150,7 @@ examples/parallel-sim/software/benchmarks.sh      # -> ~/.cache/chippy-parallel-
 ./mill examples.parallel-sim.test -z "measures parallel speedup"
 
 # 3. Tables and plots (needs matplotlib)
-python3 examples/parallel-sim/software/plot_results.py <bench results.csv> [<speedup.csv>]
+python3 examples/parallel-sim/software/plot_results.py <bench results.csv> [<label>=<speedup.csv>,...]
 ```
 
 Results go to `~/.cache/chippy-parallel-sim/part2/` (`PARSIM_PART2_DIR`), and simulators are cached
@@ -179,8 +179,17 @@ Measured on a 12-core Apple Silicon laptop, Verilator 5.054, 10 simulations at o
   Reusing each design's simulator across all 29 benchmarks needs 8 Verilator builds (about a
   minute each) instead of 232.
 
+- **Parallel speedup** (`results/speedup_12runs.csv`). 12 programs on one design, 135 s one at a
+  time, peak at 2.9x with 10 at once. That is mostly a property of this small run set: the longest
+  program (cubic) takes 31 s alone, so no level of parallelism can beat 135/31 = 4.4x. The rest is
+  the laptop: with 12 at once each simulation runs 1.6-2x slower (6 of the 12 cores are efficiency
+  cores). A larger, balanced run set (`PARSIM_SPEEDUP_DESIGNS=all`,
+  `PARSIM_SPEEDUP_PROGRAMS=...`) is needed for a better number; run it on full power under
+  `caffeinate -i`, since a sleeping Mac stops the timer and a weak charger throttles the CPU.
+
 ![L1 sweep](results/l1_sweep.png)
 ![Per benchmark](results/per_benchmark.png)
+![Speedup](results/speedup.png)
 
 ## Notes
 

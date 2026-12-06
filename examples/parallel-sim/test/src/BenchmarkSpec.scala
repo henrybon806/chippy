@@ -102,16 +102,24 @@ class BenchmarkSpec extends AnyFunSpec {
     }
 
     it("measures parallel speedup") {
-      val programs = PerfSweep.speedupPrograms.map(p => benchDir / os.RelPath(s"$p.riscv"))
+      // PARSIM_SPEEDUP_PROGRAMS (suite/name, comma-separated) and
+      // PARSIM_SPEEDUP_DESIGNS (all, or design names) change the run set.
+      val programs = env("PARSIM_SPEEDUP_PROGRAMS").map(_.split(",").toSeq.map(_.trim))
+        .getOrElse(PerfSweep.speedupPrograms).map(p => benchDir / os.RelPath(s"$p.riscv"))
+      val speedupDesigns = env("PARSIM_SPEEDUP_DESIGNS") match {
+        case Some("all") => PerfSweep.designs
+        case Some(list)  => val names = list.split(",").map(_.trim).toSet; PerfSweep.designs.filter(d => names(d.name))
+        case None        => Seq(PerfSweep.reference)
+      }
       programs.foreach(p => assume(os.exists(p), s"$p is missing: run software/benchmarks.sh"))
       val levels = env("PARSIM_SPEEDUP_LEVELS").map(_.split(",").toSeq.map(_.trim.toInt))
         .getOrElse(Seq(1, 2, 4, 6, 8, 10, 12))
       val base = options("speedup")
-      // Build (or reuse) the simulator first so every level times runs only.
-      Sweep.run(Seq(PerfSweep.reference), programs.take(1), base.copy(outDir = base.outDir / "warmup"))
+      // Build (or reuse) the simulators first so every level times runs only.
+      Sweep.run(speedupDesigns, programs.take(1), base.copy(outDir = base.outDir / "warmup"))
       val rows = levels.map { p =>
         val start = System.nanoTime()
-        val results = Sweep.run(Seq(PerfSweep.reference), programs, base.copy(outDir = base.outDir / s"p$p", runParallelism = p))
+        val results = Sweep.run(speedupDesigns, programs, base.copy(outDir = base.outDir / s"p$p", runParallelism = p))
         val wall = (System.nanoTime() - start) / 1e9
         assert(failures(results).isEmpty, failures(results).mkString("\n"))
         (p, wall, results.map(_.wallSeconds).sum)
