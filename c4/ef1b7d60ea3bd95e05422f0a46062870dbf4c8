@@ -1,0 +1,49 @@
+examples/parallel-sim/README.md
+  s_b96830b531f5a7::t_cdc3490904ec10 201-233,260,263-264,272
+examples/parallel-sim/software/multichip/mailbox.h
+  s_b96830b531f5a7::t_de5aef9f08299e 1-29
+examples/parallel-sim/src/SweepHarness.scala
+  s_b96830b531f5a7::t_15eba4f4bb46ec 5,162-163,165-166,210,213,225-226,232-233,239,244
+examples/parallel-sim/src/Sweep.scala
+  s_b96830b531f5a7::t_81b3da6b8388e7 145-157,224-225,258,322-323,401
+examples/parallel-sim/src/RocketChip.scala
+  s_b96830b531f5a7::t_ec2e909b921460 141-147
+examples/parallel-sim/software/multichip/chip0.c
+  s_b96830b531f5a7::t_de5aef9f08299e 1-24
+examples/parallel-sim/software/multichip/build.sh
+  s_b96830b531f5a7::t_de5aef9f08299e 1-23
+examples/parallel-sim/software/multichip/chip1.c
+  s_b96830b531f5a7::t_de5aef9f08299e 1,5-16
+  s_b96830b531f5a7::t_8b9246d5380fe6 2-4
+examples/parallel-sim/src/Design.scala
+  s_b96830b531f5a7::t_81b3da6b8388e7 3,59-64,66,71,73,75-86
+examples/parallel-sim/resources/vsrc/ProgramSimTSI.sv
+  s_b96830b531f5a7::t_7762c5d58e6991 7,23-25,56
+  s_b96830b531f5a7::t_acb1efd6e4fb52 8
+examples/parallel-sim/src/MultiChip.scala
+  s_b96830b531f5a7::t_ec2e909b921460 1-3,5-113,116-143
+  s_b96830b531f5a7::t_046a751420ce28 114-115
+  s_b96830b531f5a7::t_767001d4488a57 4
+examples/parallel-sim/test/src/MultiChipSpec.scala
+  s_b96830b531f5a7::t_50516c86f4e754 39-96
+  s_b96830b531f5a7::t_f8a9012b61a49d 1-38,97-102
+examples/parallel-sim/resources/csrc/ProgramSimTSI.cc
+  s_b96830b531f5a7::t_15eba4f4bb46ec 8
+  s_b96830b531f5a7::t_7762c5d58e6991 2-5,10,16,19-21
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c4ef1b7d60ea3bd95e05422f0a46062870dbf4c8",
+  "prompts": {},
+  "sessions": {
+    "s_b96830b531f5a7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7143cc1e-18b0-4e26-a0f4-7b911a3e6a87",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Bonomolo <hbono@berkeley.edu>"
+    }
+  }
+}
