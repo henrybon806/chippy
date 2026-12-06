@@ -1,0 +1,25 @@
+examples/fpga/src/FpgaFlow.scala
+  s_b96830b531f5a7::t_b38beaee4e7405 40-53,75,144-147
+examples/fpga/vivado/build.tcl
+  s_b96830b531f5a7::t_f8bebd482784e7 40-43,53
+examples/fpga/vsrc/EICG_wrapper_fpga.v
+  s_b96830b531f5a7::t_66bbe895cb59c5 5-6
+examples/fpga/vsrc/rockettile_dcache_data_arrays_0_512x512_fpga.v
+  s_b96830b531f5a7::t_daf43582913a6e 1-62
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "544b7b72614bd5430e6ec9b41f64ddcc7c09ea52",
+  "prompts": {},
+  "sessions": {
+    "s_b96830b531f5a7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7143cc1e-18b0-4e26-a0f4-7b911a3e6a87",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Bonomolo <hbono@berkeley.edu>"
+    }
+  }
+}
