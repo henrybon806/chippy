@@ -179,13 +179,19 @@ Measured on a 12-core Apple Silicon laptop, Verilator 5.054, 10 simulations at o
   Reusing each design's simulator across all 29 benchmarks needs 8 Verilator builds (about a
   minute each) instead of 232.
 
-- **Parallel speedup** (`results/speedup_12runs.csv`). 12 programs on one design, 135 s one at a
-  time, peak at 2.9x with 10 at once. That is mostly a property of this small run set: the longest
-  program (cubic) takes 31 s alone, so no level of parallelism can beat 135/31 = 4.4x. The rest is
-  the laptop: with 12 at once each simulation runs 1.6-2x slower (6 of the 12 cores are efficiency
-  cores). A larger, balanced run set (`PARSIM_SPEEDUP_DESIGNS=all`,
-  `PARSIM_SPEEDUP_PROGRAMS=...`) is needed for a better number; run it on full power under
-  `caffeinate -i`, since a sleeping Mac stops the timer and a weak charger throttles the CPU.
+- **Parallel speedup.** On a 96-core server (AMD EPYC 9454, eda-2), 48 runs (all 8 designs x 6
+  mid-length programs, `results/speedup_eda2_48runs.csv`) take 404 s one at a time and speed up
+  1.96x with 2 at once, 6.5x with 8, 11.6x with 16 and **14.5x with 24**. The sum of the individual
+  run times stays at 404-408 s at every level, so the runs don't slow each other down; the gap from
+  ideal is the longest run (17 s), which bounds the wall time from below (ceiling 404/17 = 23x).
+  On the 12-core laptop, a smaller set of 12 programs on one design (`results/speedup_12runs.csv`)
+  peaks at 2.9x: its longest program is a quarter of the total (ceiling 4.4x), half the laptop's
+  cores are efficiency cores, and a weak charger throttled the CPU. For a clean laptop number, run
+  on full power under `caffeinate -i`.
+- **Reproducible across machines.** The same designs on the server (Linux, Verilator 5.054 built
+  from source) report exactly the same `mcycle` counts as on the laptop.
+- **Not done: a cross-check against Chipyard.** It needs a full Chipyard install. Every run is
+  instead checked against spike's instruction count.
 
 ![L1 sweep](results/l1_sweep.png)
 ![Per benchmark](results/per_benchmark.png)
