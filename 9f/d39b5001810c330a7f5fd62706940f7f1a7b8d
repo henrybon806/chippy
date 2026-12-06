@@ -1,0 +1,19 @@
+examples/fpga/README.md
+  s_b96830b531f5a7::t_9b0c7bb23bb436 15,24,27-56,195-197,238
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "9fd39b5001810c330a7f5fd62706940f7f1a7b8d",
+  "prompts": {},
+  "sessions": {
+    "s_b96830b531f5a7": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "7143cc1e-18b0-4e26-a0f4-7b911a3e6a87",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Bonomolo <hbono@berkeley.edu>"
+    }
+  }
+}
