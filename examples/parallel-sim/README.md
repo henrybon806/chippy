@@ -198,6 +198,39 @@ Measured on a 12-core Apple Silicon laptop, Verilator 5.054, 10 simulations at o
 ![Per benchmark](results/per_benchmark.png)
 ![Speedup](results/speedup.png)
 
+## Multi-chip simulation
+
+A design with `chips = 2` puts two Rocket chips in one simulator, each running its own binary,
+joined by a chip-to-chip link (`src/MultiChip.scala`):
+
+```scala
+val twoChips = DesignPoint("two-chips", CacheParams(), chips = 2)
+Sweep.run(Seq(twoChips), Seq(workloadDir), options.copy(fast = false))
+```
+
+- **Each chip is the usual sweep chip**, with its own serial-TL memory and TSI loader in the
+  harness. Chip `i` runs `chip<i>.riscv` from the workload directory, so a multi-chip run takes a
+  directory instead of a binary. The run passes when both programs exit 0, and fails with the
+  first nonzero exit code.
+- **The link** is a second serial-TL port on each chip (`WithChipLink`). Each chip also gets a
+  4 KiB mailbox RAM at `0x40000000 + chip * 0x01000000`. A chip's link is a manager for the other
+  chip's mailbox address and a client on its front bus, so a plain store to the other chip's
+  mailbox crosses the link and lands in that chip's RAM. The addresses differ per chip, so nothing
+  is translated on the way.
+- **Workloads:** `software/multichip/build.sh` builds a ping-pong pair (`pingpong/chip0.riscv`,
+  `chip1.riscv`): chip 0 sends 16 numbers to chip 1, which sends back `3x + 1`. Chip 0 checks each
+  reply and prints the average round-trip time. A directory of symlinks to any two benchmarks
+  works as well.
+- **Tests** (`test/src/MultiChipSpec.scala`, `./mill examples.parallel-sim.test -z "Multi-chip"`):
+  - ping-pong passes, with a round trip of **117 cycles** (32 KiB L1s, 512 KiB L2);
+  - qsort on chip 0 and rsort on chip 1 retire the same instructions in the same cycles as each
+    does alone on one chip (mcycle 172437 and 178416);
+  - a run with `exit3` on one chip fails with exit code 3.
+- **Limits:** two chips only, one link each. Multi-chip runs need `fast = false`, because
+  `+loadmem` would load the same binary into both chips (SimDRAM reads a single global
+  `+loadmem`). Both chips print to the same stdout, so text printed at the same moment mixes
+  together; the ping-pong's chip 1 prints nothing.
+
 ## Notes
 
 - **Verilator needs its own `SimTSI`.** chippy's `SimTSI.cc` reads the Verilog `string argv[]`
@@ -224,10 +257,11 @@ Measured on a 12-core Apple Silicon laptop, Verilator 5.054, 10 simulations at o
 
 - `src/RocketChip.scala`: the `rocket-config` SoC, with `RocketChipConfig` taking a `CacheParams`.
 - `src/SweepHarness.scala`: simulation harness: `SimTop`, `ProgramSimTSI` (loads
-  `program.riscv`), and a test driver that prints the cycle count and checks the exit code.
+  `program.riscv`, or the file named by its `program` parameter), and a test driver that prints the cycle count and checks the exit code.
 - `resources/vsrc/ProgramSimTSI.sv`, `resources/csrc/ProgramSimTSI.cc`: the Verilog and DPI C++
   for `ProgramSimTSI`.
-- `src/Design.scala`: `CacheParams` and `DesignPoint`.
+- `src/Design.scala`: `CacheParams` and `DesignPoint` (with its chip count).
+- `src/MultiChip.scala`: the chip-to-chip link (`WithChipLink`) and the two-chip harness.
 - `src/Sweep.scala`: `Sweep.run`, the per-backend build scripts, and the results writers.
 - `src/ExampleSweep.scala`: the four example designs, and `PerfSweep`, the 8-point Part 2 sweep.
 - `test/src/ParallelSimSpec.scala`: the elaboration test and the example sweep.
@@ -235,6 +269,7 @@ Measured on a 12-core Apple Silicon laptop, Verilator 5.054, 10 simulations at o
   `benchmarks.sh` (builds the Part 2 workloads, with `embench/` board support),
   `spike_ref.sh` (spike's counters for every benchmark, as CSV) and `plot_results.py`.
 - `test/src/BenchmarkSpec.scala`: the Part 2 ISA, benchmark and speedup tests.
+- `test/src/MultiChipSpec.scala`: the two-chip tests; `software/multichip/`: their programs.
 - `results/`: the Part 2 tables and plots.
 
 The sweep code lives here for now because examples build against the published `chippy`
