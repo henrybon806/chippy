@@ -37,8 +37,10 @@ set fl [open rtl/filelist.f r]
 foreach line [split [read $fl] "\n"] {
   set f [string trim $line]
   if {$f eq ""} continue
-  # The latch-based clock gate is replaced for the FPGA (see EICG_wrapper_fpga.v).
-  if {[file tail $f] eq "EICG_wrapper.v"} continue
+  # A <name>_fpga.v next to this script replaces rtl/<name>.v or .sv for the
+  # FPGA: the latch-based clock gate (EICG_wrapper_fpga.v) and memories
+  # Vivado cannot map to block RAM as generated.
+  if {[file exists "[file rootname [file tail $f]]_fpga.v"]} continue
   set path [file join rtl $f]
   if {[file extension $path] eq ".sv"} {
     read_verilog -sv $path
@@ -48,7 +50,7 @@ foreach line [split [read $fl] "\n"] {
 }
 close $fl
 read_verilog FpgaMmcm.v
-read_verilog EICG_wrapper_fpga.v
+foreach v [glob *_fpga.v] { read_verilog $v }
 foreach xdc [glob *.xdc] { read_xdc $xdc }
 
 # ---- Synthesis ----
