@@ -4,7 +4,8 @@
 // what VCS passes but not Verilator (std::string), so it crashes under Verilator.
 import "DPI-C" function int parsim_tsi_init
 (
-    input bit fast
+    input bit fast,
+    input string binary
 );
 import "DPI-C" function int parsim_tsi_tick
 (
@@ -19,7 +20,9 @@ import "DPI-C" function int parsim_tsi_tick
 );
 
 module ProgramSimTSI #(
-    parameter bit FAST = 0
+    parameter bit FAST = 0,
+    // Binary to run, relative to the simulator's working directory.
+    parameter string PROGRAM = "program.riscv"
 )(
     input         clock,
     input         reset,
@@ -50,7 +53,7 @@ module ProgramSimTSI #(
     assign exit = __exit_reg;
 
     initial begin
-        id = parsim_tsi_init(FAST);
+        id = parsim_tsi_init(FAST, PROGRAM);
     end
 
     always @(posedge clock) begin

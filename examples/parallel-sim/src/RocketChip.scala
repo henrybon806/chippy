@@ -138,6 +138,13 @@ class RocketChipTop(implicit p: Parameters)
     val serial_tl = RocketChipTopConnections.connectSerialTl(system)
     val uart = RocketChipTopConnections.connectUart(system)
     val chip_id = RocketChipTopConnections.connectChipId(system)
+    // Serial-TL ports after the first are chip-to-chip links (MultiChip.scala).
+    // A single-chip design has none.
+    val links = system.serial_tls.drop(1).zipWithIndex.map { case (port, i) =>
+      val link = IO(chiselTypeOf(port.getWrappedValue)).suggestName(s"link_$i")
+      link <> port.getWrappedValue
+      link
+    }
   }
 }
 
