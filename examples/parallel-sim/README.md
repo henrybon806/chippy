@@ -173,8 +173,9 @@ Measured on a 12-core Apple Silicon laptop, Verilator 5.054, 10 simulations at o
   reference: 1.156 with 4 KiB L1s, 1.075 with 8 KiB, 1.015 with 16 KiB. Going from a 512 KiB to a
   128 KiB L2 changes no benchmark by more than 3.4%: every working set fits in 128 KiB.
 - **A few benchmarks carry most of the effect.** With 4 KiB L1s, rsort is 2.65x slower and nsichneu
-  2.57x, then cubic 1.47x, nettle-sha256 1.42x, spmv 1.39x, mm 1.34x, nettle-aes 1.30x. Eight
-  benchmarks (dhrystone, slre, st, minver, crc32, ud, aha-mont64, statemate) change by under 1%.
+  2.57x, then cubic 1.47x, nettle-sha256 1.42x, spmv 1.39x, mm 1.34x, nettle-aes 1.30x. Eleven
+  change by under 1%, and eight of those (dhrystone, slre, st, minver, crc32, ud, aha-mont64,
+  statemate) by under 0.1%.
 - **Throughput.** The 232 runs add up to 9.6 hours of simulation and finished in 58.5 minutes.
   Reusing each design's simulator across all 29 benchmarks needs 8 Verilator builds (about a
   minute each) instead of 232.
