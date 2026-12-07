@@ -1,7 +1,7 @@
 // Chip 0 of the two-chip ping-pong: sends ROUNDS numbers to chip 1, checks
 // each reply, and prints the average round-trip time over the link.
 #include <stdio.h>
-#include "mailbox.h"
+#include "../mailbox.h"
 
 int main(void) {
   volatile uint64_t *mine = MAILBOX(0), *peer = MAILBOX(1);

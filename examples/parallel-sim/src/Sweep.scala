@@ -221,7 +221,7 @@ object Sweep {
   /** Build-cache key: everything about a design's simulator that a sweep's
     * options decide. */
   def buildKey(design: DesignPoint, options: SweepOptions): String = {
-    val chips = if (design.chips == 1) "" else s"|chips=${design.chips}"
+    val chips = if (design.chips == 1) "" else s"|chips=${design.chips}|link=${design.linkBits}"
     val spec = s"${design.cache}$chips|${options.backend}|fast=${options.fast}|assertions=${options.assertions}"
     java.security.MessageDigest
       .getInstance("SHA-256")

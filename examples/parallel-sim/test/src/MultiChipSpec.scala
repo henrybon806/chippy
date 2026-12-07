@@ -91,6 +91,26 @@ class MultiChipSpec extends AnyFunSpec {
       println(s"[multichip] qsort and rsort on two chips: mcycle ${counters(two.log, "mcycle").mkString(", ")}, same as alone")
     }
 
+    it("compares chiplet designs: link width and L1 size") {
+      val workloads = Seq("pingpong", "stream").map(w => existing(benchDir / "multichip" / w))
+      val opts = options("chiplet")
+      val results = Sweep.run(ChipletSweep.designs, workloads, opts)
+      val failed = results.filterNot(_.passed)
+      assert(failed.isEmpty, failed.map(r => s"${r.design.name}/${r.binary.last}: ${r.status.name} (${r.log})").mkString("\n"))
+      // One row per design: the link's round-trip latency (pingpong) and the
+      // cycles to send stream_bytes and get chip 1's sum back (stream).
+      def metric(d: DesignPoint, workload: String, name: String) =
+        results.find(r => r.design == d && r.binary.last == workload).flatMap(_.metrics.get(name))
+          .getOrElse(fail(s"${d.name}/$workload printed no $name"))
+      val rows = ChipletSweep.designs.map { d =>
+        Seq(d.name, d.cache.l1dKB, d.linkBits, metric(d, "pingpong", "roundtrip_cycles"),
+          metric(d, "stream", "stream_bytes"), metric(d, "stream", "stream_cycles")).mkString(",")
+      }
+      val csv = "design,l1_kb,link_bits,roundtrip_cycles,stream_bytes,stream_cycles\n" + rows.mkString("\n") + "\n"
+      os.write.over(opts.outDir / "chiplet.csv", csv)
+      println(s"[chiplet]\n$csv")
+    }
+
     it("fails the run when either chip's program fails") {
       val opts = options("fail")
       val bad = workload(opts.outDir / "workloads" / "exit0-exit3", parsimSoftware / "exit0.riscv", parsimSoftware / "exit3.riscv")

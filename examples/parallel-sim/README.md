@@ -217,15 +217,33 @@ Sweep.run(Seq(twoChips), Seq(workloadDir), options.copy(fast = false))
   chip's mailbox address and a client on its front bus, so a plain store to the other chip's
   mailbox crosses the link and lands in that chip's RAM. The addresses differ per chip, so nothing
   is translated on the way.
-- **Workloads:** `software/multichip/build.sh` builds a ping-pong pair (`pingpong/chip0.riscv`,
-  `chip1.riscv`): chip 0 sends 16 numbers to chip 1, which sends back `3x + 1`. Chip 0 checks each
-  reply and prints the average round-trip time. A directory of symlinks to any two benchmarks
-  works as well.
+- **Workloads:** `software/multichip/build.sh` builds two, each a `chip0.riscv`/`chip1.riscv`
+  pair. In `pingpong`, chip 0 sends 16 numbers to chip 1, which sends back `3x + 1`; chip 0 checks
+  each reply and prints the average round trip (`roundtrip_cycles`). In `stream`, chip 0 writes
+  2 KiB into chip 1's mailbox, chip 1 sums it and replies, four times; chip 0 prints the cycles per
+  round (`stream_cycles`). A directory of symlinks to any two benchmarks works as well.
+- **The link width is a design parameter** (`DesignPoint(..., linkBits = n)`: wires each way,
+  dividing 32).
 - **Tests** (`test/src/MultiChipSpec.scala`, `./mill examples.parallel-sim.test -z "Multi-chip"`):
   - ping-pong passes, with a round trip of **117 cycles** (32 KiB L1s, 512 KiB L2);
   - qsort on chip 0 and rsort on chip 1 retire the same instructions in the same cycles as each
     does alone on one chip (mcycle 172437 and 178416);
-  - a run with `exit3` on one chip fails with exit code 3.
+  - a run with `exit3` on one chip fails with exit code 3;
+  - the chiplet sweep below passes on all 16 runs.
+- **Chiplet sweep** (`ChipletSweep`: 1-, 4-, 8- and 32-wire links, each with 4 KiB and 32 KiB L1s;
+  `results/chiplet.csv`):
+
+  | Link wires | Round trip (cycles) | 2 KiB + reply (cycles) |
+  |---:|---:|---:|
+  | 1 | 784 | 111,298 |
+  | 4 | 231 | 36,619 |
+  | 8 | 159 | 25,024 |
+  | 32 | 117 | 17,306 |
+
+  A 32-wire link is 6.7x faster than one wire for a round trip and 6.4x for the bulk transfer;
+  the gain shrinks as the link widens, since the rest of the path (the serdes, the buses and the
+  mailbox RAM) stays the same. The L1 size changes nothing: the 4 KiB and 32 KiB designs give
+  identical counts, because mailbox accesses are uncached.
 - **Limits:** two chips only, one link each. Multi-chip runs need `fast = false`, because
   `+loadmem` would load the same binary into both chips (SimDRAM reads a single global
   `+loadmem`). Both chips print to the same stdout, so text printed at the same moment mixes

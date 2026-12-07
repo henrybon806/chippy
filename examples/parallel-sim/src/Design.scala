@@ -59,23 +59,25 @@ object CacheParams {
   * letters, digits, `-` and `_`), the cache hierarchy to build, and how many
   * chips the simulator holds.
   *
-  * With `chips > 1` every chip has this cache hierarchy and a link to the
-  * others ([[MultiChip]]), and each run is a workload directory holding one
-  * `chip<i>.riscv` per chip instead of a single binary.
+  * With `chips > 1` every chip has this cache hierarchy and a link of
+  * `linkBits` wires each way to the others ([[MultiChip]]), and each run is a
+  * workload directory holding one `chip<i>.riscv` per chip instead of a
+  * single binary.
   */
-case class DesignPoint(name: String, cache: CacheParams, chips: Int = 1) {
+case class DesignPoint(name: String, cache: CacheParams, chips: Int = 1, linkBits: Int = 32) {
   require(
     name.matches("[A-Za-z0-9_-]+"),
     s"design name '$name' may only use letters, digits, '-' and '_'"
   )
   require(chips == 1 || chips == 2, s"chips must be 1 or 2, got $chips")
+  require(Seq(1, 2, 4, 8, 16, 32).contains(linkBits), s"linkBits must divide 32, got $linkBits")
 
   /** Simulation parameters for this design point (a single chip). */
   def params: Parameters = new RocketChipConfig(cache, sim = true)
 
   /** Simulation parameters for chip `i` of a multi-chip design. */
   def chipParams(i: Int): Parameters =
-    new Config(new WithChipLink(i, chips) ++ new RocketChipConfig(cache, sim = true))
+    new Config(new WithChipLink(i, chips, linkBits) ++ new RocketChipConfig(cache, sim = true))
 
   /** The simulator's top module. */
   def simTop(fast: Boolean): chisel3.RawModule =
@@ -83,5 +85,6 @@ case class DesignPoint(name: String, cache: CacheParams, chips: Int = 1) {
     else new MultiChipSimTop((0 until chips).map(chipParams))
 
   /** Column names and values for the results table. */
-  def columns: Seq[(String, String)] = cache.columns :+ ("chips" -> chips.toString)
+  def columns: Seq[(String, String)] =
+    cache.columns ++ Seq("chips" -> chips.toString, "link_bits" -> (if (chips > 1) linkBits.toString else ""))
 }
