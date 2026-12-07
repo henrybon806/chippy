@@ -36,8 +36,10 @@ object MultiChip {
   def programFile(chipId: Int): String = s"chip$chipId.riscv"
 }
 
-/** Adds chip `chipId`'s mailbox and its link to the other `nChips - 1` chips. */
-class WithChipLink(chipId: Int, nChips: Int)
+/** Adds chip `chipId`'s mailbox and its link to the other `nChips - 1` chips.
+  * The link carries `linkBits` wires each way (its phit width); its flits
+  * are 32 bits, so `linkBits` must divide 32. */
+class WithChipLink(chipId: Int, nChips: Int, linkBits: Int = 32)
     extends Config((site, here, up) => {
       case BankedScratchpadKey =>
         up(BankedScratchpadKey) :+ BankedScratchpadParams(
@@ -63,7 +65,7 @@ class WithChipLink(chipId: Int, nChips: Int)
             )
           ),
           client = Some(SerialTLClientParams(totalIdBits = 4, masterWhere = FBUS)),
-          phyParams = DecoupledExternalSyncSerialPhyParams(phitWidth = 32, flitWidth = 32)
+          phyParams = DecoupledExternalSyncSerialPhyParams(phitWidth = linkBits, flitWidth = 32)
         )
     })
 

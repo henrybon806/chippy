@@ -43,3 +43,20 @@ object PerfSweep {
     "embench/st", "embench/minver", "embench/wikisort", "embench/statemate", "embench/cubic"
   )
 }
+
+/** The chiplet sweep: two-chip designs with a 1-, 4-, 8- or 32-wire link, each
+  * with 4 KiB and 32 KiB L1s (512 KiB L2). */
+object ChipletSweep {
+  private val l1s = Seq(("4k", 32, 2), ("32k", 64, 8))
+  val linkBits: Seq[Int] = Seq(1, 4, 8, 32)
+
+  val designs: Seq[DesignPoint] = for {
+    (l1Name, sets, ways) <- l1s
+    bits <- linkBits
+  } yield DesignPoint(
+    s"2chip-l1-$l1Name-link-$bits",
+    CacheParams(l1iSets = sets, l1iWays = ways, l1dSets = sets, l1dWays = ways, l2KB = 512, l2Ways = 4),
+    chips = 2,
+    linkBits = bits
+  )
+}

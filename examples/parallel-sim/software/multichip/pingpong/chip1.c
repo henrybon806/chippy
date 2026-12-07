@@ -2,7 +2,7 @@
 // sends back work(x). It prints nothing: both chips' output goes to the same
 // stdout, and chip 0 prints at the same moment. The run only passes if this
 // program also exits 0.
-#include "mailbox.h"
+#include "../mailbox.h"
 
 int main(void) {
   volatile uint64_t *mine = MAILBOX(1), *peer = MAILBOX(0);
