@@ -1,0 +1,21 @@
+paper/main.bbl
+  s_beacb74b2b4978::t_e5b2a3a076034e 5
+paper/main.tex
+  s_beacb74b2b4978::t_bc6f6aaa3429a5 46-60,84-85,87-89,92,109-110,113-114,128,153-160,167-178,187-192,195-196,211-223,230-232,235-241,261-263,266-267,272-284,293-299,303-309,313-325,334-337,341-344,350-353,357-373,384,388-389,391-406,427-441,461-466,472-477,484-509,518-519,528-536
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "e0bf2cc35588eb42f25fb051e00b0fc7c959fb4e",
+  "prompts": {},
+  "sessions": {
+    "s_beacb74b2b4978": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f57d140-4395-4c7f-8d38-f4df6a2623b0",
+        "model": "unknown"
+      },
+      "human_author": "Henry Bonomolo <hbono@berkeley.edu>"
+    }
+  }
+}
