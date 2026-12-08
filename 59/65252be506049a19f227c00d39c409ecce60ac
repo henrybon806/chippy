@@ -1,0 +1,25 @@
+paper/.gitignore
+  s_beacb74b2b4978::t_836387b5e25be1 1-10
+paper/main.bbl
+  s_beacb74b2b4978::t_6007542e07454e 1-220
+paper/main.tex
+  s_beacb74b2b4978::t_103ef09a3f75a9 1-767
+paper/refs.bib
+  s_beacb74b2b4978::t_b9a722669c11c1 1-126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "5965252be506049a19f227c00d39c409ecce60ac",
+  "prompts": {},
+  "sessions": {
+    "s_beacb74b2b4978": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "6f57d140-4395-4c7f-8d38-f4df6a2623b0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Bonomolo <hbono@berkeley.edu>"
+    }
+  }
+}
