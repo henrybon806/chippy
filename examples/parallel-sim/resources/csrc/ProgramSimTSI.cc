@@ -1,20 +1,24 @@
 // DPI side of ProgramSimTSI.sv. Like chippy's SimTSI.cc, but the arguments
-// handed to fesvr are fixed here: the binary is always "program.riscv" in the
-// simulator's working directory (the sweep links it to the binary to run),
-// plus "+loadmem=program.riscv" when the harness preloads memory.
+// handed to fesvr are fixed here: the binary is the instance's PROGRAM
+// parameter ("program.riscv" unless a multi-chip harness gives each chip its
+// own), a path in the simulator's working directory that the sweep links to
+// the binary to run, plus "+loadmem=<it>" when the harness preloads memory.
 #include <vpi_user.h>
 #include <svdpi.h>
+#include <cstring>
 #include <map>
+#include <string>
 #include "testchip_tsi.h"
 
 static int parsim_next_id = 0;
 static std::map<int, testchip_tsi_t*> parsim_tsis;
 
-extern "C" int parsim_tsi_init(unsigned char fast)
+extern "C" int parsim_tsi_init(unsigned char fast, const char* program)
 {
     static char prog[] = "simulation";
-    static char loadmem[] = "+loadmem=program.riscv";
-    static char binary[] = "program.riscv";
+    // fesvr keeps pointers into argv, so each instance's strings must outlive it.
+    char* binary = strdup(program);
+    char* loadmem = strdup((std::string("+loadmem=") + program).c_str());
     char* argv[4];
     int argc = 0;
     // fesvr takes the first argument that isn't an option as the program, so
