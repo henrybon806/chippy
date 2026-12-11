@@ -1,4 +1,4 @@
-/* Embench board support for the parallel-sim harness: nothing to configure. */
+/* nothing to set up */
 #ifndef BOARDSUPPORT_H
 #define BOARDSUPPORT_H
 #endif

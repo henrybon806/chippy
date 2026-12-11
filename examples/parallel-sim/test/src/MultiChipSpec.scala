@@ -7,14 +7,7 @@ import scala.concurrent.duration._
 import org.scalatest.funspec.AnyFunSpec
 import os.Path
 
-/** Two-chip simulation ([[MultiChip]]): each chip runs its own binary.
-  *
-  * Needs Verilator, $RISCV, the workloads from `software/benchmarks.sh` and
-  * `software/multichip/build.sh` (in PARSIM_BENCH_DIR, default
-  * ~/.cache/chippy-parallel-sim/bench), and `make` in `software/`. Results go
-  * under PARSIM_MULTICHIP_DIR (default ~/.cache/chippy-parallel-sim/multichip),
-  * with simulators cached in `<that>/builds`.
-  */
+// two chip tests. run benchmarks.sh and multichip/build.sh first
 class MultiChipSpec extends AnyFunSpec {
   import SpecPaths._
 
@@ -36,7 +29,7 @@ class MultiChipSpec extends AnyFunSpec {
     buildCache = Some(outRoot / "builds")
   )
 
-  /** This example's own `software/` (smoke-test exit programs), not examples/software. */
+  // exit programs in this folder
   private val parsimSoftware = repoRoot / "examples" / "parallel-sim" / "software"
 
   private val cache = PerfSweep.reference.cache
@@ -48,7 +41,7 @@ class MultiChipSpec extends AnyFunSpec {
     p
   }
 
-  /** A two-chip workload directory: chip 0 runs `chip0`, chip 1 runs `chip1`. */
+  // folder with chip0.riscv and chip1.riscv
   private def workload(dir: Path, chip0: Path, chip1: Path): Path = {
     os.remove.all(dir)
     os.makeDir.all(dir)
@@ -79,8 +72,7 @@ class MultiChipSpec extends AnyFunSpec {
       val pair = workload(opts.outDir / "workloads" / "qsort-rsort", qsort, rsort)
       val Seq(two) = Sweep.run(Seq(twoChips), Seq(pair), opts)
       assert(two.passed, s"${two.status.name} (${two.log})")
-      // The chips share nothing but the idle link, so each benchmark takes as
-      // many cycles as it does alone on one chip.
+      // each benchmark should take the same cycles as on one chip
       val alone = Sweep.run(Seq(oneChip), Seq(qsort, rsort), opts.copy(outDir = opts.outDir / "one-chip"))
       assert(alone.forall(_.passed), alone.map(r => s"${r.status.name} (${r.log})").mkString("\n"))
       for (c <- Seq("mcycle", "minstret")) {
@@ -97,8 +89,7 @@ class MultiChipSpec extends AnyFunSpec {
       val results = Sweep.run(ChipletSweep.designs, workloads, opts)
       val failed = results.filterNot(_.passed)
       assert(failed.isEmpty, failed.map(r => s"${r.design.name}/${r.binary.last}: ${r.status.name} (${r.log})").mkString("\n"))
-      // One row per design: the link's round-trip latency (pingpong) and the
-      // cycles to send stream_bytes and get chip 1's sum back (stream).
+      // round trip and stream cycles for each design
       def metric(d: DesignPoint, workload: String, name: String) =
         results.find(r => r.design == d && r.binary.last == workload).flatMap(_.metrics.get(name))
           .getOrElse(fail(s"${d.name}/$workload printed no $name"))

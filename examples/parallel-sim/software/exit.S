@@ -1,7 +1,4 @@
-# Smoke-test program: tells the host (fesvr, over HTIF) "exit with EXIT_CODE"
-# and spins. Needs only a bare RISC-V GCC, no libc or libgloss-htif.
-#
-# tohost encoding: (exit_code << 1) | 1.
+# test program that just exits with EXIT_CODE
 
 #ifndef EXIT_CODE
 #define EXIT_CODE 0

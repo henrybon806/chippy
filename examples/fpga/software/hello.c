@@ -1,14 +1,10 @@
-// FPGA version of examples/software/hello.c.
-//
-// The original prints through HTIF (a simulator-only channel); this one
-// prints the same line over the SoC's UART so it works on real hardware.
+// hello but prints over the uart instead of htif
 #include <stdint.h>
 #include "uart.h"
 
 #define CHIP_ID_ADDR 0x2000
 
-// Written once hello is done; the testbench and Part 2 benchmarks can watch
-// for it. Not read by anything on the board itself.
+// set when done so the testbench can see it
 volatile uint64_t fpga_done;
 
 int main(void) {
@@ -20,7 +16,7 @@ int main(void) {
   return 0;
 }
 
-// Called by crt.S when main returns: flag completion, then idle.
+// called when main returns
 void exit_loop(void) {
   fpga_done = 1;
   for (;;) __asm__ volatile("wfi");

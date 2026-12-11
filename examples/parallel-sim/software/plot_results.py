@@ -1,16 +1,7 @@
 #!/usr/bin/env python3
-"""Turn the Part 2 sweep outputs into the tables and plots in results/.
+"""makes the tables and plots in results/
 
-Usage:
-  software/plot_results.py BENCH_RESULTS_CSV [LABEL=SPEEDUP_CSV,...] [OUT_DIR]
-
-BENCH_RESULTS_CSV is the results.csv of the "runs riscv-tests and Embench over
-the cache sweep" test. Each SPEEDUP_CSV is the speedup.csv of a "measures
-parallel speedup" run, drawn as one line named LABEL. OUT_DIR defaults to
-examples/parallel-sim/results. Needs matplotlib.
-
-Performance is the benchmark's timed region (mcycle) where it prints one, and
-the whole run (the harness's cycle count) for mm, which does not.
+usage: software/plot_results.py BENCH_RESULTS_CSV [LABEL=SPEEDUP_CSV,...] [OUT_DIR]
 """
 import csv
 import math
@@ -23,8 +14,8 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt  # noqa: E402
 
-REFERENCE = "l1-32k-l2-512k"  # rocket-config's caches
-L2_COLORS = {128: "#257de0", 512: "#f47230"}  # categorical slots 1 and 2
+REFERENCE = "l1-32k-l2-512k" # rocket-config caches
+L2_COLORS = {128: "#257de0", 512: "#f47230"}
 TEXT, TEXT2, GRID = "#191919", "#666666", "#e6e6e6"
 
 
@@ -42,8 +33,8 @@ def geomean(xs):
 
 def load_bench(path):
     rows = [r for r in csv.DictReader(open(path)) if r["status"] == "passed"]
-    perf = {}  # (design, binary) -> cycles
-    meta = {}  # design -> (l1 KiB, l2 KiB)
+    perf = {} # (design, binary) -> cycles
+    meta = {} # design -> (l1, l2)
     suite = {}
     instret = {}
     for r in rows:
@@ -134,7 +125,7 @@ def plot_per_benchmark(out, rel, binaries):
 
 
 def plot_speedup(out, specs):
-    """specs: [(label, speedup.csv path)], one line each, in categorical order."""
+    """specs is a list of (label, csv path)"""
     colors = ["#257de0", "#f47230"]
     fig, ax = plt.subplots(figsize=(6.4, 4))
     style(ax)

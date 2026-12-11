@@ -1,13 +1,5 @@
-#################################
-# Bare-metal programs for FpgaTop
-#################################
-# Produces, per program:
-#   <prog>.elf   linked at 0x80000000 (BRAM)
-#   <prog>.hex   BRAM image for $readmemh / the Vivado bitstream
-#   <prog>.dump  disassembly
-#
-# Uses whichever RISC-V GCC is installed: riscv64-unknown-elf-* (Chipyard
-# toolchain) or riscv64-elf-* (Homebrew). Override with TARGET=...
+# builds programs for FpgaTop (.elf, .hex, .dump)
+# uses riscv64-unknown-elf or riscv64-elf, whichever is installed
 
 TARGET ?= $(shell command -v riscv64-unknown-elf-gcc >/dev/null 2>&1 && echo riscv64-unknown-elf || echo riscv64-elf)
 
@@ -15,7 +7,7 @@ GCC     = $(TARGET)-gcc
 OBJCOPY = $(TARGET)-objcopy
 OBJDUMP = $(TARGET)-objdump
 
-# Integer + compressed only: no libc and no FPU setup needed.
+# no fpu or libc needed
 ARCHFLAGS = -march=rv64imac_zicsr -mabi=lp64 -mcmodel=medany
 CFLAGS    = $(ARCHFLAGS) -std=gnu99 -O2 -Wall -ffreestanding -fno-builtin -nostdlib -nostartfiles
 LDFLAGS   = $(ARCHFLAGS) -nostdlib -nostartfiles -T link.ld -Wl,--no-warn-rwx-segments

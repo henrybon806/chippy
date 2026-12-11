@@ -30,8 +30,7 @@ class ParallelSimSpec extends AnyFunSpec {
       }
     }
 
-    // Needs a simulator (Verilator 5, or VCS with PARSIM_BACKEND=vcs), $RISCV
-    // pointing at a spike/fesvr install, and `make` run in examples/software.
+    // needs verilator, $RISCV, and make in examples/software
     it("should sweep the hello programs over the example cache configs") {
       val stamp = LocalDateTime.now.format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"))
       val backend = sys.env.get("PARSIM_BACKEND") match {
@@ -41,8 +40,7 @@ class ParallelSimSpec extends AnyFunSpec {
             dramsim2 = Some(repoRoot / "DRAMSim2")
           )
       }
-      // GNU make (used by Verilator) cannot build under a path with spaces, so
-      // fall back to ~/.cache when the checkout has one. PARSIM_OUT_DIR overrides.
+      // make cant build in a path with spaces so use ~/.cache then
       val sweepsDir = sys.env.get("PARSIM_OUT_DIR").filter(_.nonEmpty).map(os.Path(_)).getOrElse {
         val local = buildRoot / "sweeps"
         if (local.toString.exists(_.isWhitespace)) os.home / ".cache" / "chippy-parallel-sim" / "sweeps"
@@ -55,14 +53,13 @@ class ParallelSimSpec extends AnyFunSpec {
         runParallelism = envInt("PARSIM_RUN_JOBS").getOrElse(defaults.runParallelism),
         fast = sys.env.get("PARSIM_FAST").contains("1")
       )
-      // PARSIM_BINARIES: comma-separated absolute paths to run instead of the
-      // examples/software hello programs.
+      // PARSIM_BINARIES: list of binaries to run instead
       val binaries = sys.env.get("PARSIM_BINARIES").filter(_.nonEmpty) match {
         case Some(list) => list.split(",").toSeq.map(_.trim).filter(_.nonEmpty).map(os.Path(_))
         case None       => ExampleSweep.programs.map(p => softwareDir / s"$p.riscv")
       }
 
-      // PARSIM_DESIGNS: comma-separated design names to run (default: all).
+      // PARSIM_DESIGNS: list of designs to run
       val designs = sys.env.get("PARSIM_DESIGNS").filter(_.nonEmpty) match {
         case Some(list) =>
           val names = list.split(",").map(_.trim).toSet

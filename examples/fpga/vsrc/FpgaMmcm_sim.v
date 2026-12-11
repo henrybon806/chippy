@@ -1,6 +1,4 @@
-// Behavioral stand-in for FpgaMmcm.v, for RTL simulation only.
-// Divides the input clock by two (100 MHz -> 50 MHz) and asserts `locked`
-// 16 output cycles after reset is released, like a real MMCM locking.
+// fake mmcm for sim. divides clock by 2
 module FpgaMmcm (
   input      clk_in,
   input      reset,

@@ -1,27 +1,24 @@
 package examples.parallelsim
 
-/** The example sweep: four cache hierarchies around the `rocket-config`
-  * baseline. */
+// example sweep with 4 cache setups
 object ExampleSweep {
   val designs: Seq[DesignPoint] = Seq(
-    // rocket-config's design: 32 KiB 8-way L1s, 512 KiB 4-way L2
+    // same as rocket-config
     DesignPoint("baseline", CacheParams()),
-    // 8 KiB 2-way L1s
+    // 8k l1
     DesignPoint("small-l1", CacheParams(l1iWays = 2, l1dWays = 2)),
-    // 4 KiB 2-way L1s and a 128 KiB L2
+    // 4k l1, 128k l2
     DesignPoint("tiny", CacheParams(l1iSets = 32, l1iWays = 2, l1dSets = 32, l1dWays = 2, l2KB = 128)),
-    // baseline L1s and a 1 MiB 8-way L2
+    // 1mb l2
     DesignPoint("big-l2", CacheParams(l2KB = 1024, l2Ways = 8))
   )
 
-  /** Programs from examples/software. */
   val programs: Seq[String] = Seq("hello", "hello0", "hello1")
 }
 
-/** The Part 2 cache sweep: L1 I$ and D$ (kept the same size) from 4 to 32 KiB,
-  * each with a 128 KiB and a 512 KiB L2. */
+// cache sweep for part 2. l1 from 4k to 32k, l2 128k or 512k
 object PerfSweep {
-  /** (name, sets, ways) for each L1 size; 64 B lines. */
+  // name, sets, ways
   private val l1s = Seq(("4k", 32, 2), ("8k", 64, 2), ("16k", 64, 4), ("32k", 64, 8))
   private val l2s = Seq(128, 512)
 
@@ -33,10 +30,10 @@ object PerfSweep {
     CacheParams(l1iSets = sets, l1iWays = ways, l1dSets = sets, l1dWays = ways, l2KB = l2KB, l2Ways = 4)
   )
 
-  /** The design ISA tests and the speedup measurement use: rocket-config's caches. */
+  // reference design (rocket-config caches)
   val reference: DesignPoint = designs.find(_.name == "l1-32k-l2-512k").get
 
-  /** Mid-length programs for the parallel speedup measurement. */
+  // programs for the speedup test
   val speedupPrograms: Seq[String] = Seq(
     "riscv-tests/median", "riscv-tests/qsort", "riscv-tests/rsort", "riscv-tests/towers",
     "riscv-tests/multiply", "riscv-tests/spmv", "riscv-tests/dhrystone",
@@ -44,8 +41,7 @@ object PerfSweep {
   )
 }
 
-/** The chiplet sweep: two-chip designs with a 1-, 4-, 8- or 32-wire link, each
-  * with 4 KiB and 32 KiB L1s (512 KiB L2). */
+// two chip designs with 1, 4, 8, 32 wire links
 object ChipletSweep {
   private val l1s = Seq(("4k", 32, 2), ("32k", 64, 8))
   val linkBits: Seq[Int] = Seq(1, 4, 8, 32)

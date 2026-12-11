@@ -4,7 +4,7 @@ import java.nio.file.Paths
 import org.scalatest.funspec.AnyFunSpec
 
 class FpgaTopSpec extends AnyFunSpec {
-  // examples/fpga, found the same way rocket-config's tests do.
+  // find examples/fpga
   val fpgaDir = os.Path(
     Paths.get(sys.env("MILL_TEST_RESOURCE_DIR")).toAbsolutePath
   ) / os.up / os.up

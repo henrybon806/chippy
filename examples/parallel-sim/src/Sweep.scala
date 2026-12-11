@@ -8,52 +8,25 @@ import scala.util.control.NonFatal
 import circt.stage.ChiselStage
 import os.Path
 
-/** The simulator a sweep compiles its designs with. */
+// which simulator to use
 sealed trait Backend {
   def name: String
 }
 
 object Backend {
 
-  /** Verilator 5 (needs `--timing`). `jobs` is the number of C++ compile jobs
-    * per design, on top of the sweep's own design-level parallelism.
-    * `dramsim2` is a DRAMSim2 source checkout (the repo's `DRAMSim2`
-    * submodule). Only `fast` sweeps need it: their `SimDRAM` links against
-    * DRAMSim2, which is compiled into the simulator from these sources. */
+  // verilator. dramsim2 is only needed for fast mode
   case class Verilator(jobs: Int = 4, dramsim2: Option[Path] = None) extends Backend {
     def name = "verilator"
   }
 
-  /** Synopsys VCS. `repoRoot` is the chippy checkout, which holds the
-    * DRAMSim2 headers and the DRAMSim ini files the original VCS flow uses. */
+  // vcs
   case class Vcs(repoRoot: Path) extends Backend {
     def name = "vcs"
   }
 }
 
-/** How a sweep runs.
-  *
-  * @param outDir             everything the sweep writes goes under here
-  * @param backend            simulator to compile with
-  * @param buildParallelism   designs compiled at once (simulator compiles
-  *                           are memory-hungry: a few GB each for Rocket)
-  * @param runParallelism     simulations run at once
-  * @param runTimeout         wall-clock limit for one simulation
-  * @param buildTimeout       wall-clock limit for compiling one design
-  * @param fast               preload the binary with `+loadmem` instead of
-  *                           writing it over TSI (much faster boot)
-  * @param plusArgs           extra plusargs for every simulation
-  * @param buildCache         if set, designs are built under
-  *                           `buildCache/<design>-<key>` instead of `outDir`,
-  *                           and reused by later sweeps when the key matches.
-  *                           The key covers the design's parameters and the
-  *                           backend options but not the harness or chippy
-  *                           sources: clear the cache after changing those.
-  * @param assertions         compile the Chisel verification layer (TileLink
-  *                           monitors and other `assert`s). Off by default:
-  *                           it slows simulation, and testchipip's TSI RAM
-  *                           buffer monitor fires as soon as a binary loads
-  */
+// settings for a sweep
 case class SweepOptions(
     outDir: Path,
     backend: Backend = Backend.Verilator(),
@@ -69,7 +42,7 @@ case class SweepOptions(
   require(buildParallelism > 0 && runParallelism > 0, "parallelism must be positive")
 }
 
-/** Outcome of one (design, binary) simulation. */
+// result of one run
 sealed trait RunStatus { def name: String }
 object RunStatus {
   case object Passed extends RunStatus { val name = "passed" }
@@ -78,20 +51,7 @@ object RunStatus {
   case object BuildFailed extends RunStatus { val name = "build_failed" }
 }
 
-/** One row of the results table.
-  *
-  * @param cycles       SoC clock cycles from reset to the program's exit,
-  *                     including loading the binary; `None` unless passed
-  * @param buildSeconds time to elaborate and compile this design (shared by
-  *                     every run of the design)
-  * @param wallSeconds  time this simulation took
-  * @param log          the simulation's log, or the build log if the build failed
-  * @param buildStart   when this design's build started (Unix time, seconds)
-  * @param runStart     when this simulation started (Unix time, seconds)
-  * @param metrics      counters the program printed as `name = N` lines, such
-  *                     as the `mcycle` and `minstret` of a benchmark's timed
-  *                     region (riscv-tests' setStats format)
-  */
+// one row of the results table
 case class RunResult(
     design: DesignPoint,
     binary: Path,
@@ -107,26 +67,7 @@ case class RunResult(
   def passed: Boolean = status == RunStatus.Passed
 }
 
-/** Runs every (design point, binary) pair as an independent simulation.
-  *
-  * {{{
-  * outDir/
-  *   designs/<design>/rtl/            elaborated Verilog and C++ for the design
-  *   designs/<design>/sim/            compiled simulator, build.sh, build.log
-  *   runs/<design>__<binary>/         one directory per simulation:
-  *     program.riscv -> <binary>        the binary this run loads
-  *     simulation.log                   simulator stdout and stderr
-  *   results.csv, results.json
-  * }}}
-  *
-  * Each design is elaborated and compiled once; its simulator is then run from
-  * every one of its run directories, and loads whatever `program.riscv` links
-  * to there. Elaboration runs one design at a time, because Chisel
-  * elaboration is not guaranteed to be thread-safe. Compiles run
-  * `buildParallelism` at a time and simulations `runParallelism` at a time,
-  * and a design's simulations start as soon as its own compile finishes.
-  * A failed build or simulation is recorded and the rest of the sweep goes on.
-  */
+// runs every design with every binary, each in its own folder
 object Sweep {
 
   def run(designs: Seq[DesignPoint], binaries: Seq[Path], options: SweepOptions): Seq[RunResult] = {
@@ -142,8 +83,7 @@ object Sweep {
         s"$b does not exist. You may have to run `make` in examples/software/ to build it first"
       )
     }
-    // A multi-chip design runs workload directories (one chip<i>.riscv per
-    // chip), a single-chip one runs binaries, so a sweep can't mix them.
+    // multi chip designs take folders not binaries so dont mix them
     val chipCounts = designs.map(_.chips).distinct
     require(chipCounts.size == 1, s"all designs in a sweep must have the same number of chips, got ${chipCounts.mkString(", ")}")
     val chips = chipCounts.head
@@ -161,8 +101,7 @@ object Sweep {
       )
 
     val outDir = options.outDir
-    // Verilator builds with GNU make, which refuses to run in a directory whose
-    // path contains a space; VCS's file lists cannot quote one either.
+    // make breaks on paths with spaces
     require(
       !outDir.toString.exists(_.isWhitespace),
       s"outDir must not contain whitespace (GNU make, used by Verilator, cannot build there): $outDir"
@@ -172,8 +111,7 @@ object Sweep {
     val buildPool = Executors.newFixedThreadPool(options.buildParallelism)
     val runPool = Executors.newFixedThreadPool(options.runParallelism)
     val buildEc = ExecutionContext.fromExecutorService(buildPool)
-    // Continuations and simulations run on the run pool; builds are submitted
-    // to the build pool explicitly.
+    // runs go on the run pool, builds on the build pool
     implicit val runEc: ExecutionContext = ExecutionContext.fromExecutorService(runPool)
 
     val sweepStart = System.nanoTime()
@@ -207,7 +145,7 @@ object Sweep {
     }
   }
 
-  /** File-name-safe name of a binary: its file name without `.riscv`. */
+  // binary file name without .riscv
   def binaryName(binary: Path): String = binary.last.stripSuffix(".riscv")
 
   def designDir(outDir: Path, design: DesignPoint): Path = outDir / "designs" / design.name
@@ -215,11 +153,10 @@ object Sweep {
   def runDir(outDir: Path, design: DesignPoint, binary: Path): Path =
     outDir / "runs" / s"${design.name}__${binaryName(binary)}"
 
-  // Chisel elaboration is not guaranteed thread-safe: one design at a time.
+  // chisel isnt thread safe so elaborate one at a time
   private val elaborationLock = new Object
 
-  /** Build-cache key: everything about a design's simulator that a sweep's
-    * options decide. */
+  // hash of the design settings for the build cache
   def buildKey(design: DesignPoint, options: SweepOptions): String = {
     val chips = if (design.chips == 1) "" else s"|chips=${design.chips}|link=${design.linkBits}"
     val spec = s"${design.cache}$chips|${options.backend}|fast=${options.fast}|assertions=${options.assertions}"
@@ -231,8 +168,7 @@ object Sweep {
       .mkString
   }
 
-  /** Elaborate and compile one design. Right(simulator, seconds) on success,
-    * Left(build log, seconds) on failure. */
+  // elaborate and compile one design
   private def build(design: DesignPoint, options: SweepOptions): Either[(Path, Double), (Path, Double)] = {
     val start = System.nanoTime()
     def elapsed = (System.nanoTime() - start) / 1e9
@@ -261,12 +197,9 @@ object Sweep {
       }
 
       val sources = SimScripts.sourceFiles(rtlDir, options.assertions)
-      // The build script only uses paths relative to simDir, so the sweep
-      // works from a checkout whose path contains spaces (simulator file
-      // lists and CFLAGS cannot quote them).
+      // use relative paths so spaces in the path dont break the build
       val rel = (p: Path) => p.relativeTo(simDir).toString
-      // Verilator links SimDRAM (fast mode only) against DRAMSim2 compiled
-      // from source; VCS links a prebuilt libdramsim instead.
+      // dramsim2 only needed in fast mode
       val dramsimSources = options.backend match {
         case Backend.Verilator(_, dramsim2) if options.fast =>
           val dir = dramsim2.getOrElse(
@@ -307,7 +240,7 @@ object Sweep {
     }
   }
 
-  /** Run one binary on one compiled design, in its own directory. */
+  // run one binary on one design
   private def simulate(
       design: DesignPoint,
       sim: Path,
@@ -345,7 +278,7 @@ object Sweep {
       }
     val wallSeconds = (System.nanoTime() - start) / 1e9
     exitCode.filter(_ != 0).foreach { code =>
-      // 129-159: killed by a signal (e.g. 139 = SIGSEGV)
+      // codes over 128 mean it was killed by a signal
       val signal = if (code > 128 && code < 160) s" (signal ${code - 128})" else ""
       os.write.append(simLog, s"\nsweep: simulator exited with code $code$signal\n")
     }
@@ -383,15 +316,13 @@ object Sweep {
 
   private def now(): Double = System.currentTimeMillis() / 1000.0
 
-  /** A `name = N` line, as riscv-tests' setStats prints counters. */
+  // parses lines like "mcycle = 123"
   private val MetricLine = """^\s*([A-Za-z_][A-Za-z0-9_]*) = (\d+)\s*$""".r
 
-  /** Suite of a binary: the name of the directory it is in. */
+  // suite name is the folder the binary is in
   def suiteName(binary: Path): String = (binary / os.up).last
 
-  // ---------------------------------------------------------------------------
-  // Results
-  // ---------------------------------------------------------------------------
+  // results
 
   private def metricNames(results: Seq[RunResult]): Seq[String] =
     results.flatMap(_.metrics.keys).distinct.sorted
@@ -439,7 +370,7 @@ object Sweep {
   }
 
   def writeJson(path: Path, results: Seq[RunResult], options: SweepOptions, sweepSeconds: Double): Unit = {
-    // Numeric columns are written as numbers, everything else as strings.
+    // numbers stay numbers, rest are strings
     val metrics = metricNames(results)
     val numeric = Set(
       "l1i_sets", "l1i_ways", "l1i_kb", "l1d_sets", "l1d_ways", "l1d_kb",
@@ -478,23 +409,10 @@ object Sweep {
   }
 }
 
-/** Build scripts and run arguments for each backend. The scripts are the
-  * ones the `sky130-chip` (Verilator) and `rocket-config` (VCS) examples use,
-  * split so that compiling and running are separate steps.
-  *
-  * The verification layer is controlled by which files are compiled (see
-  * [[sourceFiles]]), not by defines. The original scripts pass `+define+layer$Verification$Assert$Temporal` inside
-  * an unquoted bash string, so bash expands it to `+define+layer` and the
-  * defines have no effect; they are left out here. With the layer compiled
-  * in, the TileLink monitor on testchipip's TSI RAM buffer fires ("'A'
-  * channel carries PutPartial type which is unexpected") as soon as the
-  * binary loads, which is an upstream issue rather than anything specific to
-  * a sweep. */
+// build and run scripts for verilator and vcs
 object SimScripts {
 
-  /** Source files of an elaborated design. Without `assertions`, the
-    * verification layer (`verification/`, bound in by `layers-*.sv`) is left
-    * out, which disables it. */
+  // rtl files for a design. leaves out the assert files unless asked
   def sourceFiles(
       sourceDir: Path,
       assertions: Boolean,
@@ -508,12 +426,7 @@ object SimScripts {
         assertions || !(rel.segments.headOption.contains("verification") || p.last.startsWith("layers-"))
       }
 
-  /** Write the script that compiles a design's simulator to `simDir/simulation`.
-    *
-    * @param incDirs include directories, relative to `simDir`. The simulators
-    *                compile their C++ from a subdirectory of `simDir`, so each
-    *                is passed to the C++ compiler relative to both.
-    */
+  // writes the script that compiles the simulator
   def writeBuildScript(path: Path, backend: Backend, simDir: Path, incDirs: Seq[String]): Unit = {
     val cIncludes = incDirs.flatMap(d => Seq(s" -I$d", s" -I../$d")).mkString("")
     val sourceList = "sourceFiles.F"
@@ -540,7 +453,7 @@ object SimScripts {
            |  -F ${sourceList}
            |""".stripMargin
       case Backend.Vcs(repoRoot) =>
-        // Link DRAMSim2 into simDir so its headers have a relative path too.
+        // link dramsim2 here so paths stay relative
         os.remove(simDir / "DRAMSim2", checkExists = false)
         os.symlink(simDir / "DRAMSim2", repoRoot / "DRAMSim2")
         s"""vcs \\
@@ -561,7 +474,7 @@ object SimScripts {
     path.toIO.setExecutable(true)
   }
 
-  /** Arguments for the compiled simulator, which runs in the run directory. */
+  // args for the simulator
   def runArgs(backend: Backend, fast: Boolean): Seq[String] = {
     val loadmem = if (fast) Seq(s"+loadmem=${SweepHarness.programFile}") else Nil
     backend match {

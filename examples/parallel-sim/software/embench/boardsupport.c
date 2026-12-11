@@ -1,9 +1,4 @@
-/* Embench-IoT board support for the parallel-sim Rocket SoC.
-
-   start_trigger/stop_trigger read mcycle and minstret around the timed region
-   and print them in the format riscv-tests' setStats uses ("mcycle = N"), which
-   the sweep parses into its results table. Output and exit go to fesvr over
-   HTIF through riscv-tests' syscalls.c. */
+/* embench board support. prints mcycle and minstret around the timed part */
 
 #include "support.h"
 

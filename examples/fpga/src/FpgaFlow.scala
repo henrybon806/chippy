@@ -1,35 +1,25 @@
 package examples.fpga
 
-/** Command-line flow for the FPGA example. Each step is a plain function, so
-  * the tests, `runMain`, and future benchmark sweeps share the same code.
-  *
-  * Directory layout under `examples/fpga/build/` (never committed):
-  * {{{
-  *   rtl/        Verilog from EmitFpgaTop (+ filelist.f)
-  *   sim/        Verilator testbench build (obj/FpgaTopTb) and run dirs
-  *   vivado/     Vivado project outputs (see vivado/build.tcl)
-  * }}}
-  */
+// steps for the fpga flow. output goes in examples/fpga/build/
 object FpgaFlow {
 
-  /** `examples/fpga`, found from the repo root (Mill's working directory). */
   def defaultFpgaDir: os.Path = os.pwd / "examples" / "fpga"
 
-  /** Build `software/<program>.hex` with the Makefile there. */
+  // build software/<program>.hex
   def buildSoftware(fpgaDir: os.Path, program: String): os.Path = {
     os.proc("make", "-C", fpgaDir / "software", s"$program.hex")
       .call(stdout = os.Inherit, stderr = os.Inherit)
     fpgaDir / "software" / s"$program.hex"
   }
 
-  /** Emit the RTL into `build/rtl`. */
+  // write the rtl to build/rtl
   def emitRtl(fpgaDir: os.Path): os.Path = {
     val rtlDir = fpgaDir / "build" / "rtl"
     EmitFpgaTop.emit(rtlDir)
     rtlDir
   }
 
-  /** Design sources from firtool's `filelist.f`, as absolute paths. */
+  // rtl files from filelist.f
   def rtlSources(rtlDir: os.Path): Seq[os.Path] =
     os.read
       .lines(rtlDir / "filelist.f")
@@ -37,33 +27,22 @@ object FpgaFlow {
       .filter(_.nonEmpty)
       .map(l => rtlDir / os.RelPath(l.stripPrefix("./")))
 
-  /** FPGA replacements for generated modules: each `vsrc/<name>_fpga.v`
-    * stands in for `rtl/<name>.v` or `.sv` (the clock gate, and memories
-    * Vivado cannot map to block RAM as generated). */
+  // vsrc/<name>_fpga.v files replace the generated ones
   def fpgaReplacements(fpgaDir: os.Path): Seq[os.Path] =
     os.list(fpgaDir / "vsrc").filter(_.last.endsWith("_fpga.v")).sorted
 
-  /** [[rtlSources]] with the FPGA replacements swapped in, so simulation
-    * runs the same RTL as the FPGA. */
+  // rtl files with the fpga replacements
   def fpgaSources(rtlDir: os.Path, fpgaDir: os.Path): Seq[os.Path] = {
     val replacements = fpgaReplacements(fpgaDir)
     val replaced = replacements.map(_.last.stripSuffix("_fpga.v")).toSet
     rtlSources(rtlDir).filterNot(f => replaced(f.baseName)) ++ replacements
   }
 
-  /** The bind file that switches on the assertion checkers (TileLink
-    * monitors, core asserts). `filelist.f` lists the checker modules but not
-    * this file, so without it they are compiled but never instantiated.
-    * Vivado never sees it, and the checkers are empty under `SYNTHESIS`.
-    */
+  // bind file that turns on the asserts (sim only)
   def assertionSources(rtlDir: os.Path): Seq[os.Path] =
     Seq(rtlDir / "verification" / "assert" / "layers-FpgaTop-Verification-Assert.sv")
 
-  /** Compile the board-level testbench with Verilator. Returns the binary.
-    *
-    * @param assertions also compile in the RTL assertions, so any TileLink
-    *                   protocol violation or core assertion stops the sim.
-    */
+  // build the testbench with verilator
   def buildVerilatorSim(
       fpgaDir: os.Path,
       rtlDir: os.Path,
@@ -100,12 +79,12 @@ object FpgaFlow {
   }
 
   case class SimResult(passed: Boolean, output: String, runDir: os.Path) {
-    /** Core cycles from reset release to the expected UART line. */
+    // cycles until the uart line
     def coreCycles: Option[Long] =
       """after (\d+) core cycles""".r.findFirstMatchIn(output).map(_.group(1).toLong)
   }
 
-  /** Run the testbench on one BRAM image in its own run directory. */
+  // run one program
   def runVerilatorSim(
       simBinary: os.Path,
       hex: os.Path,
@@ -130,9 +109,7 @@ object FpgaFlow {
     SimResult(res.exitCode == 0 && out.contains("[tb] PASS"), out, runDir)
   }
 
-  /** Run many BRAM images on one compiled simulator, `parallelism` at a
-    * time, each in its own run directory. Results come back in input order.
-    */
+  // run many programs on one sim
   def runMany(
       simBinary: os.Path,
       hexes: Seq[os.Path],
@@ -153,23 +130,17 @@ object FpgaFlow {
     } finally pool.shutdown()
   }
 
-  /** Assemble a self-contained Vivado bundle in `build/vivado/`:
-    * RTL, the BRAM image, FPGA-only Verilog, constraints and TCL scripts.
-    * Copy that one directory to any Linux machine with Vivado and run
-    * `vivado -mode batch -source build.tcl` inside it.
-    */
+  // puts everything vivado needs in build/vivado/
   def prepareVivado(fpgaDir: os.Path, program: String): os.Path = {
     val hex = buildSoftware(fpgaDir, program)
     val bundle = fpgaDir / "build" / "vivado"
     os.remove.all(bundle)
     os.makeDir.all(bundle)
     EmitFpgaTop.emit(bundle / "rtl")
-    // $readmemh("bram.hex") is relative; Vivado looks in the run directory,
-    // so put the image there and next to the memory module.
+    // vivado looks for bram.hex in the run folder
     os.copy(hex, bundle / "bram.hex")
     os.copy(hex, bundle / "rtl" / "bram.hex")
-    // FpgaMmcm.v, and every <name>_fpga.v, which build.tcl reads in place of
-    // rtl/<name>.v or .sv.
+    // copy the mmcm and the _fpga.v files
     for (f <- (fpgaDir / "vsrc" / "FpgaMmcm.v") +: fpgaReplacements(fpgaDir))
       os.copy(f, bundle / f.last)
     for (f <- os.list(fpgaDir / "vivado"))
@@ -177,7 +148,7 @@ object FpgaFlow {
     bundle
   }
 
-  /** The whole Part 1 simulation flow: software -> RTL -> Verilator -> run. */
+  // whole sim flow: software, rtl, verilator, run
   def simulate(fpgaDir: os.Path, program: String, timeoutMs: Int = 20): SimResult = {
     val hex = buildSoftware(fpgaDir, program)
     val rtlDir = emitRtl(fpgaDir)
@@ -186,7 +157,6 @@ object FpgaFlow {
   }
 }
 
-/** `./mill -i examples.fpga.runMain examples.fpga.PrepareVivado [program]` */
 object PrepareVivado {
   def main(args: Array[String]): Unit = {
     val program = args.headOption.getOrElse("hello")
@@ -196,7 +166,6 @@ object PrepareVivado {
   }
 }
 
-/** `./mill -i examples.fpga.runMain examples.fpga.SimulateFpgaTop [program]` */
 object SimulateFpgaTop {
   def main(args: Array[String]): Unit = {
     val program = args.headOption.getOrElse("hello")

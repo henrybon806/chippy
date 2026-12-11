@@ -1,13 +1,12 @@
-// Minimal bare-metal startup for FpgaTop.
-// The core resets straight to 0x80000000 (start of BRAM), which is _start.
+// startup code. the core starts at 0x80000000
   .section .text.init
   .globl _start
 _start:
-  // Only hart 0 runs the program; any other hart parks.
+  // only hart 0 runs
   csrr  t0, mhartid
   bnez  t0, park
 
-  // Catch traps in a tight loop instead of running off into garbage.
+  // loop forever on a trap
   la    t0, trap
   csrw  mtvec, t0
 
@@ -17,7 +16,7 @@ _start:
   .option pop
   la    sp, __stack_top
 
-  // Zero .bss
+  // zero .bss
   la    t0, __bss_start
   la    t1, __bss_end
 1:

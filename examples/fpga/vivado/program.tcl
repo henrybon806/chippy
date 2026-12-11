@@ -1,9 +1,5 @@
-# Load out/FpgaTop.bit onto the first FPGA found over USB-JTAG (volatile:
-# lost at power-off). Run on the machine the board is plugged into:
-#
-#   vivado -mode batch -source program.tcl [-tclargs path/to/FpgaTop.bit]
-#
-# Then open the board's USB-UART at 115200 8N1 and press the reset button.
+# loads the bitstream onto the board
+# vivado -mode batch -source program.tcl
 
 set bundle [file dirname [file normalize [info script]]]
 set bit [expr {[llength $argv] > 0 ? [lindex $argv 0] : [file join $bundle out FpgaTop.bit]}]

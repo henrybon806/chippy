@@ -1,12 +1,7 @@
 #!/usr/bin/env python3
-"""Convert a flat binary into a $readmemh file for the FPGA BRAM.
+"""turns a .bin into a hex file for the bram, one 64 bit word per line
 
-Each output line is one 64-bit word, least significant byte first in memory
-(RISC-V is little-endian), so byte 0 of the binary is bits [7:0] of line 0.
-The file is padded with zeros to the full BRAM depth so that every BRAM word
-has a defined initial value.
-
-Usage: bin2hex.py <input.bin> <output.hex> [bram_bytes]
+usage: bin2hex.py <input.bin> <output.hex> [bram_bytes]
 """
 import sys
 

@@ -1,4 +1,4 @@
-/* Everything lives in the 256 KiB BRAM at 0x80000000. */
+/* everything goes in the bram at 0x80000000 */
 OUTPUT_ARCH("riscv")
 ENTRY(_start)
 

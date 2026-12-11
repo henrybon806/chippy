@@ -1,10 +1,6 @@
 #!/bin/bash
-# Run every Part 2 benchmark on spike (the RISC-V ISA reference simulator) and
-# write suite,binary,exit,mcycle,minstret to a CSV. Instruction counts
-# (minstret) depend only on the program, so the RTL must match them exactly;
-# cycle counts differ because spike does not model the pipeline or caches.
-#
-# Usage: software/spike_ref.sh [BENCH_DIR] > spike_ref.csv
+# runs every benchmark on spike to get the expected instruction counts
+# usage: software/spike_ref.sh [bench_dir] > spike_ref.csv
 set -uo pipefail
 BENCH="${1:-$HOME/.cache/chippy-parallel-sim/bench}"
 SPIKE="${SPIKE:-$RISCV/bin/spike}"

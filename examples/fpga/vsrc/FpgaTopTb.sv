@@ -1,44 +1,32 @@
-// Board-level testbench for FpgaTop (Verilator --timing, or any SV simulator).
-//
-// Acts like the Arty board plus the PC on the other end of the USB-UART:
-//   - drives a 100 MHz CLK100MHZ and presses/releases the reset button
-//   - decodes the FPGA's UART TX pin (uart_rxd_out) at 115200-ish baud and
-//     prints every received character
-//   - passes when a full line containing "Hello world chip" arrives, and
-//     fails on a timeout
-//
-// Plusargs:
-//   +timeout_ms=<n>   simulated-time limit (default 20 ms)
-//   +expect=<string>  line prefix that means success (default "Hello world chip")
-//   +fail=<string>    line prefix that means failure (default "TEST FAIL")
+// testbench for FpgaTop. drives the clock and reset, reads the uart
+// passes when it sees "Hello world chip", fails on timeout
 `timescale 1ns / 1ps
 
 module FpgaTopTb;
-  // 50 MHz core clock / 115200 baud -> the UART's reset divisor is
-  // floor(50e6 / 115200) = 434 core cycles of 20 ns per bit.
+  // 434 cycles per bit at 50mhz and 115200 baud
   localparam real BIT_NS = 434 * 20.0;
 
   reg        clk = 1'b0;
   reg        rst_n = 1'b0;
-  wire       uart_tx;  // FPGA -> host
+  wire       uart_tx;
   wire [3:0] led;
 
-  always #5 clk = ~clk;  // 100 MHz
+  always #5 clk = ~clk; // 100mhz
 
   FpgaTop dut (
     .CLK100MHZ   (clk),
     .ck_rst      (rst_n),
-    .uart_txd_in (1'b1),   // host idle
+    .uart_txd_in (1'b1),
     .uart_rxd_out(uart_tx),
     .led         (led)
   );
 
-  // ---- Cycle counter on the core clock (from reset release) ----
+  // cycle counter
   longint unsigned core_cycles = 0;
   always @(posedge dut.mmcm.clk_out)
     if (led[1]) core_cycles <= core_cycles + 1;
 
-  // ---- UART receiver ----
+  // uart receiver
   string line = "";
   string expect_str;
   string fail_str;
@@ -49,13 +37,13 @@ module FpgaTopTb;
   endfunction
 
   task automatic uart_receive_byte(output byte b);
-    @(negedge uart_tx);        // start bit
-    #(BIT_NS * 1.5);           // middle of data bit 0
+    @(negedge uart_tx); // start bit
+    #(BIT_NS * 1.5); // middle of bit 0
     for (int i = 0; i < 8; i++) begin
       b[i] = uart_tx;
       #(BIT_NS);
     end
-    // now in the middle of the stop bit
+    // middle of stop bit
     if (uart_tx !== 1'b1) $display("[tb] warning: bad stop bit");
   endtask
 
@@ -73,8 +61,8 @@ module FpgaTopTb;
     byte b;
     forever begin
       uart_receive_byte(b);
-      if (b == 8'h0d) continue;  // CR
-      if (b == 8'h0a) begin      // LF: end of line
+      if (b == 8'h0d) continue;
+      if (b == 8'h0a) begin // end of line
         $display("[uart] %s", line);
         if (starts_with(line, expect_str)) begin
           $display("[tb] PASS: got \"%s\" after %0d core cycles (%0t ns)",
@@ -93,7 +81,7 @@ module FpgaTopTb;
   end
 
   initial begin : watchdog
-    #1;  // let the plusargs be read
+    #1;
     #(timeout_ms * 1000000.0);
     $display("[tb] FAIL: timeout after %0d ms; partial line: \"%s\"; led=%b",
              timeout_ms, line, led);

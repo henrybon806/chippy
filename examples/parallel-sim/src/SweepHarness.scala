@@ -16,34 +16,21 @@ import testchipip.tsi.SerialRAM
 import testchipip.serdes.{DecoupledExternalSyncPhitIO, SerialTLKey, TLSerdesser}
 import edu.berkeley.cs.chippy.TSIIO
 
-/** Simulation harness for sweeps.
-  *
-  * This is the `rocket-config` harness with two changes, both so one compiled
-  * simulator can be reused for every binary:
-  *
-  *  1. The binary is not baked into the RTL. [[ProgramSimTSI]] always loads
-  *     [[SweepHarness.programFile]] from the simulator's working directory, and
-  *     the sweep runs each simulation in its own directory with that name
-  *     linked to the binary it should run.
-  *  2. The harness counts clock cycles from reset and [[SweepTestDriver]]
-  *     prints the count on success, so the sweep can report it.
-  */
+// harness for sweeps. same as rocket-config but the binary is loaded at run time
+// so one compiled sim works for every binary. it also prints the cycle count
 object SweepHarness {
 
-  /** Name, relative to the simulator's working directory, of the binary the
-    * simulator loads. */
+  // the sim always loads this file from its folder
   val programFile = "program.riscv"
 
-  /** Clock frequency of the simulated SoC. */
+  // clock in mhz
   val digitalFreqMHz = 500
 
-  /** Line the test driver prints on success, followed by the cycle count. */
+  // printed with the cycle count
   val cyclesTag = "PARSIM_CYCLES"
 
-  /** Line the test driver prints on success. */
   val successTag = "Test completed successfully."
 
-  /** Line the test driver prints when the program exits with an error. */
   val failedTag = "*** FAILED ***"
 }
 
@@ -53,7 +40,7 @@ class ClockSourceIO extends Bundle {
   val clk = Output(Clock())
 }
 
-/** Drives a clock at the given frequency in MHz. Copied from `rocket-config`. */
+// clock source, copied from rocket-config
 class ClockSourceAtFreqMHz(val freqMHz: Double)
     extends BlackBox(Map("PERIOD" -> DoubleParam(1000 / freqMHz)))
     with HasBlackBoxInline {
@@ -76,12 +63,7 @@ class ClockSourceAtFreqMHz(val freqMHz: Double)
   )
 }
 
-/** Drives reset, prints the cycle count and finishes on success, and aborts
-  * after a 1 s (simulated) timeout. Like the `rocket-config` TestDriver, plus
-  * the `cycles` input, and the `exit` input (the TSI exit status), which it
-  * checks itself rather than leaving to a Chisel `assert`: those live in the
-  * verification layer, which a sweep leaves out by default.
-  */
+// reset, cycle count, pass/fail and a 1s timeout
 class SweepTestDriver extends ExtModule {
   val success = IO(Input(Bool()))
   val cycles = IO(Input(UInt(64.W)))
@@ -98,8 +80,7 @@ class SweepTestDriver extends ExtModule {
       |`ifdef DEBUG
       | reg [2047:0] fsdbfile = 0;
       |`endif
-      | // +heartbeat=N prints the cycle count every N cycles, to watch a long
-      | // simulation make progress.
+      | // +heartbeat=N prints the cycle count every N cycles
       | reg [63:0] heartbeat = 0;
       | initial begin
       |   if (!$$value$$plusargs("heartbeat=%d", heartbeat)) heartbeat = 0;
@@ -150,18 +131,8 @@ class SweepTestDriver extends ExtModule {
   )
 }
 
-/** chippy's `SimTSI`, except the binary is always [[SweepHarness.programFile]]
-  * in the working directory instead of a path fixed at elaboration.
-  *
-  * Its Verilog and DPI C++ (`resources/vsrc/ProgramSimTSI.sv`,
-  * `resources/csrc/ProgramSimTSI.cc`) build fesvr's arguments in C++ rather
-  * than passing a `string` array through DPI. chippy's `SimTSI.cc` reads that
-  * array as `char*`, which only VCS provides; under Verilator it crashes. The
-  * TSI/HTIF C++ itself is chippy's.
-  *
-  * @param fast also pass `+loadmem=<program>`, for a `FastRAM` harness
-  * @param program the binary to run, relative to the working directory
-  */
+// SimTSI but loads program.riscv from the run folder.
+// own c++ because the chippy one crashes on verilator
 class ProgramSimTSI(fast: Boolean = false, program: String = SweepHarness.programFile)
     extends BlackBox(Map("FAST" -> IntParam(if (fast) 1 else 0), "PROGRAM" -> StringParam(program)))
     with HasBlackBoxResource {
@@ -181,8 +152,7 @@ class ProgramSimTSI(fast: Boolean = false, program: String = SweepHarness.progra
   addResource("/csrc/testchip_tsi.h")
 }
 
-/** Wiring helpers, copied from `rocket-config`'s `RocketChipHarness` but
-  * booting through [[ProgramSimTSI]]. */
+// wiring copied from rocket-config
 object SweepHarnessConnections {
   implicit val tsiView: DataView[testchipip.tsi.TSIIO, TSIIO] =
     DataView(_ => new TSIIO, _.in -> _.in, _.out -> _.out)
@@ -206,7 +176,7 @@ object SweepHarnessConnections {
     dtm_success
   }
 
-  /** Returns the TSI exit status: 0 while running, `code << 1 | 1` on exit. */
+  // 0 while running, code << 1 | 1 when done
   private def connectTsi(tsi: Option[TSIIO], clock: Clock, reset: Reset, fast: Boolean, program: String): UInt = {
     val exit = tsi
       .map { s =>
@@ -220,10 +190,7 @@ object SweepHarnessConnections {
     exit
   }
 
-  /** Connect a `SerialRAM` (or `FastRAM` when `fast`) and [[ProgramSimTSI]]
-    * to the serial-TL port. With `fast`, the binary is preloaded with
-    * `+loadmem` instead of being written over TSI. `program` is the binary
-    * this chip runs. Returns the TSI exit status. */
+  // hook up memory and tsi to the serial tl port. returns exit status
   def connectSerialTLAndBoot(
       serial_tl: DecoupledExternalSyncPhitIO,
       serdesser: TLSerdesser,
@@ -246,7 +213,7 @@ object SweepHarnessConnections {
   }
 }
 
-/** Top of every sweep simulation. The binary it runs is chosen at run time. */
+// top of every sweep sim
 class SimTop(fast: Boolean = false)(implicit p: Parameters) extends RawModule {
   val driver = Module(new SweepTestDriver)
   val harness = Module(new TestHarness(fast))

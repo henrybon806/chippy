@@ -1,4 +1,4 @@
-// Tiny driver for the SiFive UART at 0x10020000 (see FpgaRocketConfig).
+// small uart driver
 #ifndef FPGA_UART_H
 #define FPGA_UART_H
 
@@ -12,11 +12,10 @@
 
 #define UART_TXFULL (1u << 31)
 
-// The hardware resets the baud divisor to (bus clock / 115200), so only the
-// transmitter and receiver need enabling.
+// baud is already set, just turn on tx and rx
 static inline void uart_init(void) {
-  UART_TXCTRL = 1;  // txen, 1 stop bit
-  UART_RXCTRL = 1;  // rxen
+  UART_TXCTRL = 1; // tx on
+  UART_RXCTRL = 1; // rx on
 }
 
 static inline void uart_putc(char c) {

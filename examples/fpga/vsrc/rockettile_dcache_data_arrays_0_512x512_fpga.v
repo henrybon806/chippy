@@ -1,19 +1,5 @@
-// FPGA replacement for the D-cache data array (512 entries x 512 bits, one
-// write-mask bit per byte).
-//
-// firtool emits this memory as one 512-bit-wide array with 64 byte enables.
-// Vivado cannot map that onto block RAM, so it builds it from ~262k flip-flops
-// and ~107k LUTs, which alone overflows an Artix-7 100T. This version splits it
-// into eight 512 x 64-bit lanes with 8 byte enables each: Xilinx's byte-write
-// RAM template, one RAMB36 per lane.
-//
-// Behavior matches the generated module wherever that one is defined: reads
-// return the data at the address registered on the previous enabled read
-// cycle. The generated module returns X after a write or a disabled cycle;
-// this one returns the old contents (read-first) or holds its output.
-//
-// vivado/build.tcl and the Verilator simulation use this file instead of
-// rtl/rockettile_dcache_data_arrays_0_512x512.sv.
+// dcache data array split into 8 smaller rams so vivado puts it in block ram
+// (the generated one used way too many luts and didnt fit)
 module rockettile_dcache_data_arrays_0_512x512(
   input  [8:0]   RW0_addr,
   input          RW0_en,
@@ -38,7 +24,7 @@ module rockettile_dcache_data_arrays_0_512x512(
   endgenerate
 endmodule
 
-// Single-port, read-first block RAM with one write enable per byte.
+// block ram with a write enable per byte
 module FpgaByteWriteRam #(
   parameter ADDR_BITS = 9,
   parameter BYTES = 8

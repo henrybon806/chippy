@@ -8,26 +8,9 @@ import freechips.rocketchip.util._
 import sifive.blocks.devices.uart._
 import edu.berkeley.cs.chippy.clocking._
 
-/** FPGA version of `examples.rocketconfig.RocketChipConfig`.
-  *
-  * Same Rocket core (one "huge" core: RV64GC + FPU, 32 KiB L1 I$/D$), with
-  * these changes so it fits and runs on an FPGA such as the Arty A7-100T:
-  *
-  *   - Main memory is [[FpgaBram]] at 0x8000_0000 (256 KiB, preloaded with
-  *     the program) instead of the off-chip serial-TileLink memory.
-  *   - The core starts executing at 0x8000_0000 directly (the boot ROM's
-  *     reset vector, `hang`, points there), so no host has to load the
-  *     program or wake the core over TSI.
-  *   - L2 shrinks from 512 KiB to 64 KiB and the two extra scratchpads are
-  *     removed, to stay well inside the FPGA's ~600 KiB of BRAM.
-  *   - Every bus runs at the real core clock (default 50 MHz), so the
-  *     UART's reset-time baud divisor is correct for 115200 baud.
-  *   - Tile clock gating is off: gating clocks through latches is unsafe on
-  *     FPGAs.
-  *
-  * @param coreFreqMHz must match the MMCM output frequency.
-  * @param bram        main-memory parameters, including the init file.
-  */
+// rocket-config but changed to fit on the fpga
+// block ram for memory, boots straight from 0x80000000, smaller l2,
+// one clock for everything, no clock gating
 class FpgaRocketConfig(
     coreFreqMHz: Double = 50.0,
     bram: FpgaBramParams = FpgaBramParams()
@@ -40,28 +23,22 @@ class FpgaRocketConfig(
         case FrontBusKey     => up(FrontBusKey).copy(errorDevice = None)
       }) ++
 
-        // ==================================
-        // FPGA-specific
-        // ==================================
+        // fpga stuff
         new WithFpgaBram(bram) ++
         new Config((site, here, up) => { case ChippyPRCIControlKey =>
           up(ChippyPRCIControlKey).copy(enableTileClockGating = false)
         }) ++
 
-        // ==================================
-        // Rocket (same core as rocket-config)
-        // ==================================
+        // rocket
         new freechips.rocketchip.rocket.WithNHugeCores(1) ++
 
-        // Chip ID register at 0x2000, read by hello
+        // chip id, hello reads it
         new testchipip.soc.WithChipIdPin ++
 
-        // No AXI4 memory port: main memory is the BRAM above
+        // no axi4 port, memory is the bram
         new freechips.rocketchip.subsystem.WithNoMemPort ++
 
-        // ==================================
-        // Memory
-        // ==================================
+        // memory
         new freechips.rocketchip.subsystem.WithInclusiveCache(
           nWays = 4,
           capacityKB = 64,
@@ -69,9 +46,7 @@ class FpgaRocketConfig(
         ) ++
         new freechips.rocketchip.subsystem.WithNBanks(1) ++
 
-        // ==================================
-        // Clock/reset: a single clock domain
-        // ==================================
+        // one clock
         new WithClockGroupsCombinedByName(
           (
             "uncore",
@@ -99,8 +74,7 @@ class FpgaRocketConfig(
         new freechips.rocketchip.subsystem.WithJtagDTM ++
         new freechips.rocketchip.subsystem.WithNExtTopInterrupts(0) ++
         new freechips.rocketchip.subsystem.WithDTS("ucb-bar,chipyard", Nil) ++
-        // Boot ROM stays (it holds the device tree), but the reset vector
-        // (`hang`) points straight at main memory.
+        // keep the bootrom but jump right to main memory
         new Config((site, here, up) => { case BootROMLocated(x) =>
           up(BootROMLocated(x), site)
             .map(

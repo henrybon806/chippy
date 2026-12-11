@@ -1,16 +1,5 @@
-/* Linker script for the Embench binaries.
- *
- * Based on riscv-tests' benchmarks/common/test.ld, with two changes needed
- * because Embench is built with -ffunction-sections -fdata-sections:
- *
- *  - Only crt.o's .text.init goes at 0x80000000, where Rocket's boot ROM jumps.
- *    With -ffunction-sections a benchmark function named init() also lands in
- *    a section called .text.init (statemate has one). test.ld would put it
- *    first, so the core would run init() instead of _start and trap forever.
- *    spike hides this because it starts at the ELF entry point instead.
- *  - .text.*, .rodata.*, .data.* and .bss.* input sections are placed
- *    explicitly instead of being left to the linker's orphan placement.
- */
+/* linker script for embench, based on riscv-tests test.ld
+   only crt.o's .text.init goes first, otherwise statemate's init() runs instead of _start */
 OUTPUT_ARCH("riscv")
 ENTRY(_start)
 

@@ -8,9 +8,7 @@ import freechips.rocketchip.prci._
 import freechips.rocketchip.devices.debug._
 import freechips.rocketchip.util._
 
-/** The Rocket SoC for the FPGA: rocket-config's system, minus the serial
-  * TileLink port, plus BRAM main memory.
-  */
+// rocket soc with bram instead of serial tl
 class FpgaRocketSystem(implicit p: Parameters)
     extends edu.berkeley.cs.chippy.ChippySystem
     with testchipip.soc.CanHavePeripheryChipIdPin
@@ -18,21 +16,8 @@ class FpgaRocketSystem(implicit p: Parameters)
     with edu.berkeley.cs.chippy.clocking.HasChippyPRCI
     with CanHaveFpgaBram
 
-/** Board-level top. Its ports are the physical pins on the board (names
-  * follow Digilent's Arty A7 master XDC):
-  *
-  *   - `CLK100MHZ`    100 MHz board oscillator
-  *   - `ck_rst`       reset button, active low
-  *   - `uart_txd_in`  USB-UART, host -> FPGA
-  *   - `uart_rxd_out` USB-UART, FPGA -> host
-  *   - `led`          led(0) = MMCM locked, led(1) = SoC out of reset,
-  *                    led(2) = heartbeat (~1.5 Hz at 50 MHz)
-  *
-  * Inside: CLK100MHZ -> MMCM -> core clock; reset is held while the button
-  * is pressed or the MMCM is unlocked, then released synchronously to the
-  * core clock; the SoC's UART goes to the USB-UART pins. JTAG debug is tied
-  * off (unused for Part 1).
-  */
+// top level, ports are the board pins (arty a7)
+// led0 = mmcm locked, led1 = out of reset, led2 = heartbeat
 class FpgaTop(implicit p: Parameters) extends LazyModule with BindingScope {
   val system = LazyModule(new FpgaRocketSystem)
 
@@ -57,17 +42,17 @@ class FpgaTop(implicit p: Parameters) extends LazyModule with BindingScope {
     val uart_rxd_out = IO(Output(Bool()))
     val led = IO(Output(UInt(4.W)))
 
-    // ---- Clock ----
+    // clock
     val mmcm = Module(new FpgaMmcm)
     mmcm.io.clk_in := CLK100MHZ
     mmcm.io.reset := !ck_rst
     val coreClock = mmcm.io.clk_out
 
-    // ---- Reset: assert asynchronously, release on the core clock ----
+    // reset
     val coreReset =
       ResetCatchAndSync(coreClock, !ck_rst || !mmcm.io.locked, sync = 3)
 
-    // Drive every clock group in the SoC from the one core clock.
+    // one clock for all clock groups
     clockGroupsSourceNode.out.foreach { case (bundle, _) =>
       bundle.member.data.foreach { b =>
         b.clock := coreClock
@@ -75,7 +60,7 @@ class FpgaTop(implicit p: Parameters) extends LazyModule with BindingScope {
       }
     }
 
-    // ---- Debug module: present but JTAG tied off ----
+    // no jtag
     val debug_io = system.debug.get
     Debug.connectDebugClockAndReset(Some(debug_io), debugClockBundle.clock)
     system.psd.psd.foreach { _ <> 0.U.asTypeOf(new PSDTestMode) }
@@ -99,15 +84,15 @@ class FpgaTop(implicit p: Parameters) extends LazyModule with BindingScope {
 
     system.module.interrupts := DontCare
 
-    // ---- Chip ID: this is chip 0 ----
+    // chip 0
     system.chip_id_pin.foreach(_ := 0.U)
 
-    // ---- UART ----
+    // uart
     val uart = system.uart(0)
     uart_rxd_out := uart.txd
     uart.rxd := uart_txd_in
 
-    // ---- LEDs ----
+    // leds
     val heartbeat = withClockAndReset(coreClock, coreReset) {
       val count = RegInit(0.U(25.W))
       count := count + 1.U

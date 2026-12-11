@@ -1,7 +1,5 @@
-// SimTSI for parallel-sim: identical to chippy's SimTSI.sv except that the
-// arguments are built in C++ (ProgramSimTSI.cc), so no `string` array crosses
-// the DPI boundary. chippy's SimTSI.cc reads a string array as char*, which is
-// what VCS passes but not Verilator (std::string), so it crashes under Verilator.
+// SimTSI but the args are built in c++ (ProgramSimTSI.cc)
+// the chippy one crashes on verilator
 import "DPI-C" function int parsim_tsi_init
 (
     input bit fast,
@@ -21,7 +19,7 @@ import "DPI-C" function int parsim_tsi_tick
 
 module ProgramSimTSI #(
     parameter bit FAST = 0,
-    // Binary to run, relative to the simulator's working directory.
+    // binary to run
     parameter string PROGRAM = "program.riscv"
 )(
     input         clock,

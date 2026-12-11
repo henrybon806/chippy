@@ -16,7 +16,7 @@ import testchipip.serdes._
 import testchipip.boot._
 import testchipip.soc._
 
-// Rocketchip's JTAGIO exposes the oe signal, which doesn't go off-chip
+// jtag io without the oe signal
 class JTAGChipIO(hasReset: Boolean) extends Bundle {
   val TCK = Input(Clock())
   val TMS = Input(Bool())
@@ -28,16 +28,12 @@ class JTAGChipIO(hasReset: Boolean) extends Bundle {
 class RocketSystem(implicit p: Parameters)
     extends edu.berkeley.cs.chippy.ChippySystem
     with testchipip.soc.CanHavePeripheryChipIdPin
-    with testchipip.soc.CanHaveSubsystemInjectors // required for WithBootAddrReg
+    with testchipip.soc.CanHaveSubsystemInjectors // needed for WithBootAddrReg
     with testchipip.serdes.CanHavePeripheryTLSerial
     with sifive.blocks.devices.uart.HasPeripheryUART
     with edu.berkeley.cs.chippy.clocking.HasChippyPRCI
 
-/** Module-level wiring helpers reusable across chip tops that share the
-  * Rocket peripheral surface. Each helper is called from inside a
-  * `LazyRawModuleImp` body, creates the relevant top-level `IO(...)`s, wires
-  * them to the system, and returns the IO bundle.
-  */
+// helpers to wire up the chip top
 object RocketChipTopConnections {
   def driveClocks(
       node: ClockGroupSourceNode,
@@ -52,9 +48,7 @@ object RocketChipTopConnections {
     }
   }
 
-  /** Tie off PSD/extTrigger/disableDebug, drive the JTAG idcode CSRs, expose a
-    * top-level JTAG IO, and connect it to the system's debug module.
-    */
+  // tie off debug stuff and hook up jtag
   def connectDebugAndJtag(
       system: RocketSystem,
       debugClockBundle: ClockBundle
@@ -62,7 +56,7 @@ object RocketChipTopConnections {
     val debug_io = system.debug.get
     Debug.connectDebugClockAndReset(Some(debug_io), debugClockBundle.clock)
 
-    // We never use the PSDIO, so tie it off on-chip
+    // psd not used
     system.psd.psd.foreach { _ <> 0.U.asTypeOf(new PSDTestMode) }
     system.resetctrl.map { rcio =>
       rcio.hartIsInReset.map { _ := debugClockBundle.reset.asBool }
@@ -138,8 +132,7 @@ class RocketChipTop(implicit p: Parameters)
     val serial_tl = RocketChipTopConnections.connectSerialTl(system)
     val uart = RocketChipTopConnections.connectUart(system)
     val chip_id = RocketChipTopConnections.connectChipId(system)
-    // Serial-TL ports after the first are chip-to-chip links (MultiChip.scala).
-    // A single-chip design has none.
+    // extra serial tl ports are the chip to chip links
     val links = system.serial_tls.drop(1).zipWithIndex.map { case (port, i) =>
       val link = IO(chiselTypeOf(port.getWrappedValue)).suggestName(s"link_$i")
       link <> port.getWrappedValue
@@ -148,20 +141,10 @@ class RocketChipTop(implicit p: Parameters)
   }
 }
 
-/** Rocket chip configuration, copied from `examples/rocket-config` with the
-  * cache hierarchy made a parameter so a sweep can vary it.
-  *
-  * Single huge Rocket core, mirroring chipyard's RocketConfig
-  * (WithNHugeCores(1) ++ AbstractConfig), with AbstractConfig's contents
-  * expanded inline in chippy's idiom.
-  *
-  * Simulation flag expands tilelink bus to allow faster binary loading.
-  */
+// rocket config copied from rocket-config but with the caches as params
 class RocketChipConfig(cache: CacheParams = CacheParams(), sim: Boolean = false)
     extends Config(
-      // ==================================
-      // Set up buses
-      // ==================================
+      // buses
       new Config((site, here, up) => {
         case SystemBusKey    => up(SystemBusKey).copy(errorDevice = None)
         case ControlBusKey   => up(ControlBusKey).copy(errorDevice = None)
@@ -170,25 +153,21 @@ class RocketChipConfig(cache: CacheParams = CacheParams(), sim: Boolean = false)
         case FrontBusKey     => up(FrontBusKey).copy(errorDevice = None)
       }) ++
 
-        // ==================================
-        // Rocket
-        // ==================================
-        // L1 caches: these fragments edit the tiles that WithNHugeCores adds,
-        // so they have to sit to its left.
+        // rocket. cache settings have to go left of WithNHugeCores
         new freechips.rocketchip.rocket.WithL1ICacheSets(cache.l1iSets) ++
         new freechips.rocketchip.rocket.WithL1ICacheWays(cache.l1iWays) ++
         new freechips.rocketchip.rocket.WithL1DCacheSets(cache.l1dSets) ++
         new freechips.rocketchip.rocket.WithL1DCacheWays(cache.l1dWays) ++
         new freechips.rocketchip.rocket.WithNHugeCores(1) ++
 
-        // Chip ID Pin
+        // chip id pin
         new testchipip.soc.WithChipIdPin ++
 
-        // 1 serial tilelink port
+        // serial tl port
         new testchipip.serdes.WithSerialTL(
           Seq(
             testchipip.serdes.SerialTLParams(
-              // port acts as a manager of offchip memory
+              // offchip memory
               manager = Some(
                 testchipip.serdes.SerialTLManagerParams(
                   memParams = Seq(
@@ -201,11 +180,11 @@ class RocketChipConfig(cache: CacheParams = CacheParams(), sim: Boolean = false)
                   slaveWhere = MBUS
                 )
               ),
-              // Allow an external manager to probe this chip
+              // lets the other side talk to this chip
               client = Some(
                 testchipip.serdes.SerialTLClientParams(totalIdBits = 4)
               ),
-              // 4-bit bidir interface, synced to an external clock
+              // 4 bit link
               phyParams = {
                 val (phitWidth, flitWidth) = if (sim) {
                   (32, 32)
@@ -220,12 +199,10 @@ class RocketChipConfig(cache: CacheParams = CacheParams(), sim: Boolean = false)
             )
           )
         ) ++
-        // Remove axi4 mem port
+        // no axi4 mem port
         new freechips.rocketchip.subsystem.WithNoMemPort ++
 
-        // ==================================
-        // Set up memory
-        // ==================================
+        // memory
         new freechips.rocketchip.subsystem.WithInclusiveCache(
           nWays = cache.l2Ways,
           capacityKB = cache.l2KB,
@@ -235,17 +212,14 @@ class RocketChipConfig(cache: CacheParams = CacheParams(), sim: Boolean = false)
         new testchipip.soc.WithNoScratchpadMonitors ++
         new testchipip.soc.WithScratchpad(
           base = 0x580000000L,
-          size = (1L << 17), // 128KB
+          size = (1L << 17), // 128kb
           banks = 2,
           partitions = 1,
           buffer = BufferParams.default,
           outerBuffer = BufferParams.default
         ) ++
 
-        // ==================================
-        // Set up clock/reset
-        // ==================================
-        // Create the uncore clock group
+        // clocks
         new edu.berkeley.cs.chippy.clocking.WithClockGroupsCombinedByName(
           (
             "uncore",
@@ -263,30 +237,29 @@ class RocketChipConfig(cache: CacheParams = CacheParams(), sim: Boolean = false)
         ) ++
         new freechips.rocketchip.subsystem.WithNoMMIOPort ++
         new freechips.rocketchip.subsystem.WithNoSlavePort ++
-        /** add a UART */
+        // uart
         new Config((site, here, up) => { case PeripheryUARTKey =>
           Seq(UARTParams(address = 0x10020000))
         }) ++
 
-        /** enable the SBA (system-bus-access) feature of the debug module */
+        // debug bus access
         new freechips.rocketchip.subsystem.WithDebugSBA ++
-        /** increase debug module data word capacity */
+        // bigger debug data
         new Config((site, here, up) => { case DebugModuleKey =>
           up(DebugModuleKey).map(_.copy(nAbstractDataWords = 8))
         }) ++
 
-        /** set the debug module to expose a JTAG port */
+        // jtag
         new freechips.rocketchip.subsystem.WithJtagDTM ++
 
-        /** add a boot-addr-reg for configurable boot address */
+        // boot address reg
         new testchipip.boot.WithBootAddrReg ++
-        // CLINT and PLIC related settings goes here
-        /** no external interrupts */
+        // no external interrupts
         new freechips.rocketchip.subsystem.WithNExtTopInterrupts(0) ++
 
-        /** custom device name for DTS (embedded in BootROM) */
+        // dts name
         new freechips.rocketchip.subsystem.WithDTS("ucb-bar,chipyard", Nil) ++
-        /** use default bootrom */
+        // default bootrom
         new Config((site, here, up) => { case BootROMLocated(x) =>
           up(BootROMLocated(x), site)
             .map(
@@ -300,17 +273,15 @@ class RocketChipConfig(cache: CacheParams = CacheParams(), sim: Boolean = false)
               )
             )
         }) ++
-        /** add 64 KiB on-chip scratchpad */
+        // 64kb scratchpad
         new testchipip.soc.WithMbusScratchpad(
           base = 0x08000000,
           size = 64 * 1024
         ) ++
-        // Bus/interconnect settings
-        /** hierarchical buses including sbus/mbus/pbus/fbus/cbus/l2 */
+        // bus setup
         new freechips.rocketchip.subsystem.WithCoherentBusTopology ++
-        /** leave the bus clocks undriven by sbus */
         new freechips.rocketchip.subsystem.WithDontDriveBusClocksFromSBus ++
-        /** add default EICG_wrapper clock gate model */
+        // clock gate model
         new freechips.rocketchip.subsystem.WithClockGateModel ++
         new edu.berkeley.cs.chippy.clocking.WithPeripheryBusFrequency(500.0) ++
         new edu.berkeley.cs.chippy.clocking.WithMemoryBusFrequency(500.0) ++
@@ -318,13 +289,9 @@ class RocketChipConfig(cache: CacheParams = CacheParams(), sim: Boolean = false)
         new edu.berkeley.cs.chippy.clocking.WithSystemBusFrequency(500.0) ++
         new edu.berkeley.cs.chippy.clocking.WithFrontBusFrequency(500.0) ++
 
-        /** Unspecified clocks within a bus will receive the bus frequency if
-          * set
-          */
+        // clocks inherit bus freq
         new edu.berkeley.cs.chippy.clocking.WithInheritBusFrequencyAssignments ++
-        /** drive the subsystem diplomatic clocks from ChipTop instead of using
-          * implicit clocks
-          */
+        // clocks come from ChipTop
         new edu.berkeley.cs.chippy.clocking.WithNoSubsystemClockIO ++
         new freechips.rocketchip.system.BaseConfig
     )

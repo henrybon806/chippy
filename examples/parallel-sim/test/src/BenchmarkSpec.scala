@@ -7,14 +7,7 @@ import scala.concurrent.duration._
 import org.scalatest.funspec.AnyFunSpec
 import os.Path
 
-/** Part 2: correctness and performance sweeps over real workloads.
-  *
-  * Needs the workloads from `software/benchmarks.sh` (in PARSIM_BENCH_DIR,
-  * default ~/.cache/chippy-parallel-sim/bench), Verilator, and $RISCV. Each
-  * test writes its results under PARSIM_PART2_DIR (default
-  * ~/.cache/chippy-parallel-sim/part2). Simulators are cached in
-  * `<that>/builds`, so later tests reuse earlier builds.
-  */
+// part 2 benchmark tests. run software/benchmarks.sh first
 class BenchmarkSpec extends AnyFunSpec {
   import SpecPaths._
 
@@ -49,12 +42,10 @@ class BenchmarkSpec extends AnyFunSpec {
     case None => PerfSweep.designs
   }
 
-  /** riscv-tests benchmarks that report their own way instead of setStats'
-    * `mcycle = N` (mm prints per-core "C0: N cycles" lines). */
+  // mm prints its cycles differently
   private val noCounters = Set("mm")
 
-  /** Instructions the binary's timed region retires on spike, the ISA reference
-    * simulator. Spike is `$SPIKE`, else `$RISCV/bin/spike`, else on the PATH. */
+  // instruction count from spike, to check against
   private def spikeMinstret(binary: Path): Long = {
     val spike = env("SPIKE").orElse(env("RISCV").map(_ + "/bin/spike")).getOrElse("spike")
     val out = os.proc(spike, "--isa=rv64gc", binary).call(check = false, mergeErrIntoOut = true, timeout = 5.minutes.toMillis).out.text()
@@ -68,9 +59,7 @@ class BenchmarkSpec extends AnyFunSpec {
   describe("Part 2") {
     it("passes the riscv-tests ISA tests on every design") {
       val results = Sweep.run(designs, binaries("isa"), options("isa"))
-      // rv64ui-p-ma_data expects misaligned loads and stores to work. Rocket
-      // traps on them (which the ISA allows) and the bare -p- environment has
-      // no handler to emulate them, so this test fails on every design.
+      // rocket traps on misaligned loads so this one always fails
       val expectedFailures = Set("rv64ui-p-ma_data")
       val (xfail, unexpected) = results.filter(_.status != RunStatus.Passed)
         .partition(r => expectedFailures(Sweep.binaryName(r.binary)))
@@ -84,9 +73,7 @@ class BenchmarkSpec extends AnyFunSpec {
       val programs = binaries("riscv-tests") ++ binaries("embench")
       val results = Sweep.run(designs, programs, options("bench"))
       assert(failures(results).isEmpty, failures(results).mkString("\n"))
-      // A passing exit code is not enough: every benchmark must also print its
-      // timed region's counters, and retire exactly as many instructions there
-      // as on spike (instruction counts do not depend on the caches).
+      // also check the counters printed and the instruction count matches spike
       val reference = programs.filterNot(p => noCounters(Sweep.binaryName(p))).map(p => p -> spikeMinstret(p)).toMap
       val wrong = results.flatMap { r =>
         reference.get(r.binary).flatMap { expected =>
@@ -102,8 +89,7 @@ class BenchmarkSpec extends AnyFunSpec {
     }
 
     it("measures parallel speedup") {
-      // PARSIM_SPEEDUP_PROGRAMS (suite/name, comma-separated) and
-      // PARSIM_SPEEDUP_DESIGNS (all, or design names) change the run set.
+      // PARSIM_SPEEDUP_PROGRAMS and PARSIM_SPEEDUP_DESIGNS change what runs
       val programs = env("PARSIM_SPEEDUP_PROGRAMS").map(_.split(",").toSeq.map(_.trim))
         .getOrElse(PerfSweep.speedupPrograms).map(p => benchDir / os.RelPath(s"$p.riscv"))
       val speedupDesigns = env("PARSIM_SPEEDUP_DESIGNS") match {
@@ -115,7 +101,7 @@ class BenchmarkSpec extends AnyFunSpec {
       val levels = env("PARSIM_SPEEDUP_LEVELS").map(_.split(",").toSeq.map(_.trim.toInt))
         .getOrElse(Seq(1, 2, 4, 6, 8, 10, 12))
       val base = options("speedup")
-      // Build (or reuse) the simulators first so every level times runs only.
+      // build first so only the runs get timed
       Sweep.run(speedupDesigns, programs.take(1), base.copy(outDir = base.outDir / "warmup"))
       val rows = levels.map { p =>
         val start = System.nanoTime()

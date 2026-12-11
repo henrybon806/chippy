@@ -1,6 +1,4 @@
-// Xilinx 7-series MMCM: 100 MHz board clock -> 50 MHz core clock.
-// VCO = 100 MHz * 10 = 1000 MHz (valid range for -1 speed grade: 600-1200 MHz).
-// Used only in the Vivado build; Verilator uses FpgaMmcm_sim.v instead.
+// mmcm, 100mhz to 50mhz. only used in vivado
 module FpgaMmcm (
   input  clk_in,
   input  reset,
@@ -19,7 +17,7 @@ module FpgaMmcm (
     .CLKOUT0_DUTY_CYCLE(0.5),
     .CLKOUT0_PHASE    (0.0)
   ) mmcm (
-    .CLKIN1   (clk_in),  // Vivado inserts the input IBUF itself
+    .CLKIN1   (clk_in),
     .CLKFBIN  (clkfb_buf),
     .CLKFBOUT (clkfb),
     .CLKOUT0  (clk_out_unbuf),

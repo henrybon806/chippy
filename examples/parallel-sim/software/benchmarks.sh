@@ -1,17 +1,6 @@
 #!/bin/bash
-# Fetch and build the Part 2 workloads for the parallel-sim sweep:
-#
-#   isa/        riscv-tests ISA tests (rv64 ui/um/ua/uf/ud/uc/si/mi, -p- env)
-#   riscv-tests/ riscv-tests benchmarks (median, qsort, ..., dhrystone)
-#   embench/    Embench-IoT 1.0, with an HTIF board (embench/boardsupport.c)
-#
-# Every binary links at 0x80000000 and talks to fesvr over HTIF (tohost), so
-# none of them need libgloss-htif. The benchmarks print "mcycle = N" and
-# "minstret = N" for their measured region; the sweep reads those lines.
-#
-# Usage: software/benchmarks.sh [OUT_DIR]
-#   OUT_DIR defaults to ~/.cache/chippy-parallel-sim/bench. It must not contain
-#   spaces (the riscv-tests Makefiles cannot handle them).
+# builds the part 2 benchmarks (riscv-tests and embench)
+# usage: software/benchmarks.sh [out_dir]
 set -euo pipefail
 
 RISCV_TESTS_URL=https://github.com/riscv-software-src/riscv-tests.git
@@ -29,7 +18,7 @@ JOBS=${JOBS:-8}
 
 mkdir -p "$SRC" "$OUT/isa" "$OUT/riscv-tests" "$OUT/embench"
 
-fetch() { # url rev dir
+fetch() {
   if [ ! -d "$3/.git" ]; then git clone -q "$1" "$3"; fi
   git -C "$3" fetch -q --tags origin
   git -C "$3" checkout -q "$2"
@@ -40,12 +29,11 @@ fetch "$EMBENCH_URL" "$EMBENCH_REV" "$SRC/embench-iot"
 
 RT="$SRC/riscv-tests"
 
-# --- riscv-tests ISA tests --------------------------------------------------
-# Only the -p- (bare machine) variants of the extensions Rocket implements.
+# riscv-tests isa tests
 ISA_GROUPS="rv64ui rv64um rv64ua rv64uf rv64ud rv64uc rv64si rv64mi"
 targets=""
 for g in $ISA_GROUPS; do
-  # Test names from the group's Makefrag: the "<group>_sc_tests = a b \" list.
+  # get test names from the makefrag
   names=$(awk -v var="${g}_sc_tests" '
     $1 == var && $2 == "=" { on = 1; $1 = ""; $2 = "" }
     on { line = $0; cont = sub(/\\[[:space:]]*$/, "", line); printf "%s ", line; if (!cont) on = 0 }
@@ -56,7 +44,7 @@ echo "building $(echo $targets | wc -w | tr -d ' ') ISA tests"
 make -s -C "$RT/isa" XLEN=64 RISCV_PREFIX=$PREFIX -j"$JOBS" $targets
 for t in $targets; do cp "$RT/isa/$t" "$OUT/isa/$t.riscv"; done
 
-# --- riscv-tests benchmarks -------------------------------------------------
+# riscv-tests benchmarks
 B="$RT/benchmarks"
 RT_OPTS="-U_FORTIFY_SOURCE -DPREALLOCATE=1 -mcmodel=medany -static -std=gnu99 -O2 \
   -ffast-math -fno-common -fno-builtin-printf -fno-tree-loop-distribute-patterns \
@@ -68,17 +56,9 @@ for b in median qsort rsort towers vvadd memcpy multiply mm dhrystone spmv; do
     "$B/$b"/*.c $(ls "$B/$b"/*.S 2>/dev/null || true) "$B/common"/*.c "$B/common"/*.S $RT_LINK
 done
 
-# --- Embench-IoT 1.0 --------------------------------------------------------
-# Standard settings (CPU_MHZ=1, WARMUP_HEAT=1), riscv-tests' crt.S/syscalls.c
-# for startup, printf and exit, and newlib's libm/libc only for what those
-# don't provide (memcmp, memmove, math functions), with --gc-sections so the
-# rest of libc stays out.
-#   -std=gnu99: wikisort typedefs `bool`, a keyword in C23 (GCC 16's default).
-#   -fno-tree-loop-distribute-patterns: as riscv-tests uses. Without it GCC
-#     turns the loops in syscalls.c's memset/memcpy into calls to memset/memcpy,
-#     which then call themselves forever (huffbench and qrduino hang).
-#   link.ld: only crt.o's .text.init at 0x80000000 (statemate has an init()
-#     function, which -ffunction-sections also puts in .text.init).
+# embench
+# -std=gnu99 because wikisort uses bool
+# -fno-tree-loop-distribute-patterns or memset/memcpy call themselves forever
 E="$SRC/embench-iot"
 OBJ="$OUT/embench-obj"
 mkdir -p "$OBJ"

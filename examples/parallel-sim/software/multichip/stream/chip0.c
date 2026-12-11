@@ -1,10 +1,8 @@
-// Chip 0 of the two-chip stream: each round writes WORDS 64-bit words into
-// chip 1's mailbox over the link, then a message saying how many. Chip 1
-// replies with their sum. Prints the cycles per round, to compare link widths.
+// chip 0: sends a block of data to chip 1 and waits for the sum. prints cycles per round
 #include <stdio.h>
 #include "../mailbox.h"
 
-#define WORDS 256 // 2 KiB, half the mailbox
+#define WORDS 256 // 2kb
 #define STREAM_ROUNDS 4
 
 int main(void) {

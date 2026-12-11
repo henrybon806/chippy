@@ -1,6 +1,4 @@
-// Chip 1 of the two-chip stream: for each round, waits for chip 0's message,
-// sums the words chip 0 wrote into this chip's mailbox, and replies with the
-// sum. Prints nothing (see pingpong/chip1.c).
+// chip 1: adds up the data from chip 0 and sends back the sum
 #include "../mailbox.h"
 
 #define STREAM_ROUNDS 4

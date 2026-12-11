@@ -1,5 +1,4 @@
-// Chip 0 of the two-chip ping-pong: sends ROUNDS numbers to chip 1, checks
-// each reply, and prints the average round-trip time over the link.
+// chip 0: sends numbers to chip 1, checks the answers, prints the round trip time
 #include <stdio.h>
 #include "../mailbox.h"
 

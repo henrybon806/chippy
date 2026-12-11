@@ -1,15 +1,10 @@
 package examples.fpga
 
-/** Part 2 benchmark drivers. Results go to `examples/fpga/build/results/`.
-  *
-  * {{{
-  * ./mill -i examples.fpga.runMain examples.fpga.RunRiscvTests [filter]
-  * }}}
-  */
+// part 2 benchmarks
 object FpgaBench {
   def resultsDir(fpgaDir: os.Path): os.Path = fpgaDir / "build" / "results"
 
-  /** Emit RTL and build the Verilator testbench once. */
+  // build the sim once
   def buildSim(fpgaDir: os.Path): os.Path =
     FpgaFlow.buildVerilatorSim(fpgaDir, FpgaFlow.emitRtl(fpgaDir))
 
@@ -22,13 +17,10 @@ object FpgaBench {
   }
 }
 
-/** Build and run riscv-tests on FpgaTop; print and save a pass/fail table. */
+// runs riscv-tests and prints a pass/fail table
 object RunRiscvTests {
 
-  /** Tests that are expected to fail on this core, and why. They are still
-    * run and reported (as XFAIL); the run only fails if one of them starts
-    * passing or any other test does not pass.
-    */
+  // tests we expect to fail
   val expectedFailures: Map[String, String] = Map(
     "rv64ui-p-ma_data" ->
       ("Rocket traps on misaligned loads/stores (allowed by the ISA spec); " +
@@ -58,7 +50,7 @@ object RunRiscvTests {
         .map(_.stripPrefix("[uart] "))
       val status = (r.passed, failLine, expectedFailures.contains(name)) match {
         case (true, _, false)    => "PASS"
-        case (true, _, true)     => "XPASS" // expected to fail but passed
+        case (true, _, true)     => "XPASS" // should have failed
         case (false, Some(_), true) => "XFAIL"
         case (false, Some(_), false) => "FAIL"
         case (false, None, _)    => "TIMEOUT"

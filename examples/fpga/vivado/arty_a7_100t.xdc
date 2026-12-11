@@ -1,30 +1,26 @@
-## Pin constraints for FpgaTop on the Digilent Arty A7-100T (xc7a100tcsg324-1).
-## Pin locations follow Digilent's Arty-A7-100-Master.xdc
-## (https://github.com/Digilent/digilent-xdc). Check against it before the
-## first board run.
+# pins for the arty a7-100t
 
-## 100 MHz board clock
+# 100mhz clock
 set_property -dict { PACKAGE_PIN E3  IOSTANDARD LVCMOS33 } [get_ports CLK100MHZ]
 create_clock -name sys_clk_pin -period 10.000 -waveform {0 5} [get_ports CLK100MHZ]
-## The 50 MHz core clock is derived automatically from the MMCM settings.
+# 50mhz clock comes from the mmcm
 
-## Reset button (CK_RST, active low)
+# reset button
 set_property -dict { PACKAGE_PIN C2  IOSTANDARD LVCMOS33 } [get_ports ck_rst]
 
-## USB-UART (names are from the host's point of view, as in Digilent's XDC)
+# usb uart
 set_property -dict { PACKAGE_PIN D10 IOSTANDARD LVCMOS33 } [get_ports uart_rxd_out]
 set_property -dict { PACKAGE_PIN A9  IOSTANDARD LVCMOS33 } [get_ports uart_txd_in]
 
-## Green LEDs LD4-LD7
+# leds
 set_property -dict { PACKAGE_PIN H5  IOSTANDARD LVCMOS33 } [get_ports {led[0]}]
 set_property -dict { PACKAGE_PIN J5  IOSTANDARD LVCMOS33 } [get_ports {led[1]}]
 set_property -dict { PACKAGE_PIN T9  IOSTANDARD LVCMOS33 } [get_ports {led[2]}]
 set_property -dict { PACKAGE_PIN T10 IOSTANDARD LVCMOS33 } [get_ports {led[3]}]
 
-## Asynchronous or very slow I/O: no timing relationship to the core clock.
+# no timing on these
 set_false_path -from [get_ports {ck_rst uart_txd_in}]
 set_false_path -to   [get_ports {uart_rxd_out led[*]}]
 
-## Configuration bank voltage
 set_property CONFIG_VOLTAGE 3.3 [current_design]
 set_property CFGBVS VCCO [current_design]

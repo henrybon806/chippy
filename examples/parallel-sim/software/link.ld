@@ -1,6 +1,4 @@
-/* Everything at DRAM base (0x80000000), so fesvr never writes to an address
-   the SoC doesn't map. Linking with just -Ttext puts a segment below
-   0x80000000, which hangs the simulation: the SoC has no error device. */
+/* put everything at 0x80000000 */
 OUTPUT_ARCH("riscv")
 ENTRY(_start)
 SECTIONS

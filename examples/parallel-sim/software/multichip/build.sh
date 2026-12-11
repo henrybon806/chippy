@@ -1,12 +1,7 @@
 #!/bin/bash
-# Build the two-chip workloads, OUT_DIR/multichip/<name>/chip0.riscv and
-# chip1.riscv, from <name>/chip0.c and chip1.c here:
-#   pingpong  16 small messages there and back (link latency)
-#   stream    2 KiB sent over the link per round (link bandwidth)
-# A multi-chip sweep runs a workload directory: chip i runs its chip<i>.riscv. Uses riscv-tests' crt.S/syscalls.c (printf and exit over
-# HTIF), from the checkout software/benchmarks.sh makes.
-#
-# Usage: software/multichip/build.sh [OUT_DIR]   (default ~/.cache/chippy-parallel-sim/bench)
+# builds the two chip programs (pingpong and stream)
+# run software/benchmarks.sh first
+# usage: software/multichip/build.sh [out_dir]
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 OUT="${1:-$HOME/.cache/chippy-parallel-sim/bench}"

@@ -1,7 +1,4 @@
-// Chip 1 of the two-chip ping-pong: waits for each number from chip 0 and
-// sends back work(x). It prints nothing: both chips' output goes to the same
-// stdout, and chip 0 prints at the same moment. The run only passes if this
-// program also exits 0.
+// chip 1: gets each number and sends back work(x). doesnt print anything
 #include "../mailbox.h"
 
 int main(void) {

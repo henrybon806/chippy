@@ -1,5 +1,4 @@
-# Smoke-test binaries for the sweep: exit0.riscv passes, exit3.riscv fails
-# with exit code 3. Only needs riscv64-unknown-elf-gcc.
+# test binaries. exit0 passes, exit3 fails
 
 GCC = riscv64-unknown-elf-gcc
 FLAGS = -march=rv64imac -mabi=lp64 -nostdlib -nostartfiles -static -T link.ld

@@ -9,36 +9,18 @@ import freechips.rocketchip.subsystem.{FBUS, SBUS}
 import testchipip.serdes._
 import testchipip.soc.{BankedScratchpadKey, BankedScratchpadParams}
 
-/** Multi-chip simulation: several Rocket chips in one simulator, each running
-  * its own binary, joined by chip-to-chip links.
-  *
-  * Every chip is the sweep's usual [[RocketChipConfig]] (its own serial-TL
-  * memory and TSI loader in the harness) plus:
-  *
-  *  - a small mailbox RAM at [[MultiChip.mailboxBase]]`(chipId)`, and
-  *  - a second serial-TL port, the link. It is a manager for the other chips'
-  *    mailbox addresses, so this chip's loads and stores there go out over the
-  *    link, and a client on the front bus, so the other chip's requests come
-  *    in and reach this chip's mailbox.
-  *
-  * Mailbox addresses differ per chip, so an address names the same RAM on
-  * every chip and nothing is translated on the way. Two chips for now: each
-  * has one link, wired straight to the other's.
-  */
+// two rocket chips in one sim, connected by a link.
+// each chip has a mailbox ram the other chip can write to
 object MultiChip {
   val mailboxBytes = 0x1000
 
-  /** Address of chip `chipId`'s mailbox, on every chip. Matches
-    * `software/multichip/mailbox.h`. */
+  // mailbox address for each chip (same as mailbox.h)
   def mailboxBase(chipId: Int): BigInt = BigInt(0x40000000L) + BigInt(chipId) * 0x01000000
 
-  /** Name of the binary chip `chipId` runs, inside a workload directory. */
   def programFile(chipId: Int): String = s"chip$chipId.riscv"
 }
 
-/** Adds chip `chipId`'s mailbox and its link to the other `nChips - 1` chips.
-  * The link carries `linkBits` wires each way (its phit width); its flits
-  * are 32 bits, so `linkBits` must divide 32. */
+// adds the mailbox and the link to a chip
 class WithChipLink(chipId: Int, nChips: Int, linkBits: Int = 32)
     extends Config((site, here, up) => {
       case BankedScratchpadKey =>
@@ -72,7 +54,7 @@ class WithChipLink(chipId: Int, nChips: Int, linkBits: Int = 32)
 /** Top of a multi-chip simulation. Chip `i` runs [[MultiChip.programFile]]`(i)`;
   * the run passes when every chip's program exits 0. */
 class MultiChipSimTop(chips: Seq[Parameters]) extends RawModule {
-  // The build scripts compile the module named SimTop.
+  // build scripts look for SimTop
   override def desiredName = "SimTop"
   val driver = Module(new SweepTestDriver)
   val harness = Module(new MultiChipTestHarness(chips))
@@ -109,11 +91,11 @@ class MultiChipTestHarness(chips: Seq[Parameters]) extends RawModule {
       top.io.reset := io.reset.asAsyncReset
       top.serial_tl.clock_in := clock
       top.chip_id := i.U
-      // No debugger: hold JTAG idle.
+      // no jtag
       top.jtag.TCK := false.B.asClock
       top.jtag.TMS := false.B
       top.jtag.TDI := false.B
-      // Programs print over HTIF (TSI), not the UART: hold its input idle.
+      // no uart input
       top.uart.rxd := true.B
       val exit = SweepHarnessConnections.connectSerialTLAndBoot(
         top.serial_tl,
@@ -126,16 +108,14 @@ class MultiChipTestHarness(chips: Seq[Parameters]) extends RawModule {
       (top, exit)
     }
 
-    // Both ends of the link are clocked by the harness clock, so the two
-    // decoupled channels connect directly.
+    // same clock on both sides so just connect them
     val Seq(a, b) = tops.map(_._1.links.head.asInstanceOf[DecoupledExternalSyncPhitIO])
     a.clock_in := clock
     b.clock_in := clock
     a.in <> b.out
     b.in <> a.out
 
-    // Exit status as for one chip (0 running, 1 passed, code << 1 | 1 failed):
-    // the first failure, else passed once every chip has.
+    // pass when both chips pass, fail on the first failure
     val exits = tops.map(_._2)
     val failed = exits.map(e => e(0) && e =/= 1.U)
     val allPassed = exits.map(_ === 1.U).reduce(_ && _)
