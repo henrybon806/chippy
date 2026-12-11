@@ -5,6 +5,9 @@
 \usetikzlibrary{positioning,arrows.meta,fit}
 %% Let lines with long \texttt words stretch instead of running into the margin.
 \setlength{\emergencystretch}{1.5em}
+%% Figure placement: most figures use [H] so they sit right after their text. The figures
+%% that come just after a full-width figure* use [tb] instead, so LaTeX keeps the numbers
+%% in order (a figure* always goes to the top of a later page).
 %% Tighter, more even spacing around figures and tables.
 \setlength{\textfloatsep}{10pt plus 2pt minus 2pt}
 \setlength{\floatsep}{8pt plus 2pt minus 2pt}
@@ -65,8 +68,6 @@
   fits on an Artix-7 FPGA at 50~MHz.
 \end{abstract}
 
-\keywords{RISC-V, Chippy, Chipyard, simulation, FPGA}
-
 \begin{teaserfigure}
   \centering
   \begin{tikzpicture}[
@@ -98,10 +99,10 @@
 
 \section{Introduction}
 
-Chipyard is the tool Berkeley uses to build RISC-V chips. It works, but it is huge: even a small
-project has to download all of it and set up a big environment. Chippy is a smaller version of
+Chipyard is the tool Berkeley uses to build RISC-V chips. It works, but it is a large download: even a small
+project has to install all of it and set up a big environment. Chippy is a smaller version of
 Chipyard where you only grab the parts you need, and you run things from Scala instead of
-Makefiles. Chippy was missing some things Chipyard has, so we added three of them:
+Makefiles. Chippy was missing some features Chipyard has, so we added three of them:
 
 \begin{enumerate}
   \item \textbf{Parallel simulation:} run a bunch of chip designs and programs at the same time
@@ -113,20 +114,28 @@ Makefiles. Chippy was missing some things Chipyard has, so we added three of the
 
 Each one has its own example project in the Chippy repo, with tests you can run and the
 results we got. The rest of this report goes through each feature, shows some real runs, and
-then shows what we found.
+then displays our findings.
 
 \section{Parallel Simulation}
 
-Normally you simulate one chip design at a time, which is slow if you want to try a lot of them.
+Normally you simulate one chip design at a time, which is slow if there are a lot of them.
 Our version takes a list of chip designs and a list of programs and runs every program on every
-design, many at once (Figure~\ref{fig:pipeline}). Each design only gets built once, and then all
+design, at once (Figure~\ref{fig:pipeline}). Each design only gets built a single time, and then all
 the programs run on that same build. Building a design with Verilator takes about a minute, but
-running one program on it is often just seconds, so building once saves a lot of time.
+running one program on it is often just seconds.
+
+\begin{figure*}[t]
+  \centering
+  \includegraphics[width=0.9\textwidth]{pipeline.png}
+  \caption{How a sweep works.}
+  \Description{Four boxes: 8 chip designs, build each design once, run every program at the same time, one results table.}
+  \label{fig:pipeline}
+\end{figure*}
 
 Each run gets its own folder with its log, and when everything is done the results go into one
-CSV and JSON file, and the plots get made from that. Every run is also checked against Spike, so
-a run only counts as passed if it actually ran the right program. You can set how many simulations
-run at once, so it works on a laptop or a big server. Using it is just a few lines of Scala
+CSV and JSON file, and the plots get made from that. Every run is checked against Spike, so
+a run only counts as passed if it actually ran the right program. You can set the amount of simulations
+being run, so it has the ability to work on a laptop or a big server. Using it is just a few lines of Scala
 (Figure~\ref{fig:code}).
 
 \begin{figure}[H]
@@ -149,14 +158,6 @@ val results = Sweep.run(designs, programs,
   \Description{Scala code calling Sweep.run.}
   \label{fig:code}
 \end{figure}
-
-\begin{figure*}[t]
-  \centering
-  \includegraphics[width=0.9\textwidth]{pipeline.png}
-  \caption{How a sweep works.}
-  \Description{Four boxes: 8 chip designs, build each design once, run every program at the same time, one results table.}
-  \label{fig:pipeline}
-\end{figure*}
 
 We tried 8 versions of the chip with different cache sizes and ran 29 benchmark programs on each
 one. Figure~\ref{fig:runlog} shows the end of one of those runs, and Figure~\ref{fig:table} shows
@@ -218,11 +219,10 @@ total: 1072 passed, 8 failed
 
 \section{Multi-Chip Simulation}
 
-This puts two chips in the same simulation (Figure~\ref{fig:twochips}). Each chip is a full RISC-V chip with
+Multi-Chip Simulation puts two chips in the same simulation (Figure~\ref{fig:twochips}). Each chip is a full RISC-V chip with
 its own cache and memory, and each one runs its own program (\texttt{chip0.riscv} and
 \texttt{chip1.riscv}). Each chip also has a small ``mailbox'' memory. When chip 0 writes to chip
-1's mailbox, the data goes over the link to chip 1, and chip 1 can just read it like normal memory.
-The programs are plain C, so writing a new test is easy. We wrote two test programs: \emph{ping-pong}, where the chips send numbers
+1's mailbox, the data goes over the link to chip 1, and chip 1 can just read it like normal memory. We wrote two test programs: \emph{ping-pong}, where the chips send numbers
 back and forth, and \emph{stream}, where chip 0 sends a 2~KB block of data. We can also change how
 many wires the link has, from 1 to 32. A run only passes if both chips finish their programs
 correctly, and it plugs into the parallel sweep, so we can run lots of two-chip designs at once. Figures~\ref{fig:pingpong} and~\ref{fig:stream} show the end
@@ -236,7 +236,7 @@ of each test, and Figure~\ref{fig:fail} shows that a failure on either chip gets
   \label{fig:twochips}
 \end{figure*}
 
-\begin{figure}[H]
+\begin{figure}[tb]
   \centering
 \begin{terminal}
 roundtrip_cycles = 117
@@ -250,7 +250,7 @@ Test completed successfully.
   \label{fig:pingpong}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[tb]
   \centering
 \begin{terminal}
 stream_cycles = 17306
@@ -265,7 +265,7 @@ Test completed successfully.
   \label{fig:stream}
 \end{figure}
 
-\begin{figure}[H]
+\begin{figure}[tb]
   \centering
 \begin{terminal}
 Resetting chip for 10 ns
@@ -292,15 +292,35 @@ simulation with a fake PC reading the serial port (Figure~\ref{fig:hello}), then
 build it for the real chip. We also ran the riscv-tests on it the same way to make sure every
 instruction still works on the FPGA version.
 
-\begin{figure*}[t]
+\begin{figure}[tb]
   \centering
-  \includegraphics[width=0.9\textwidth]{fpga_board.png}
+  %% Same drawing as fpga_board.png, redrawn to fit one column.
+  \begin{tikzpicture}[
+      font=\sffamily\footnotesize\bfseries,
+      part/.style={draw=black!40, line width=0.6pt, rounded corners=3pt, minimum width=18mm, minimum height=6.5mm},
+      wire/.style={line width=0.7pt}]
+    \node[part] (clock) at (0, 4.75mm) {clock};
+    \node[part] (reset) at (0, -4.75mm) {reset button};
+    \node[draw={rgb,255:red,31;green,78;blue,121}, line width=0.7pt, rounded corners=4pt, minimum width=27mm,
+      minimum height=15mm, align=center] (chip) at (30mm, 0)
+      {\small RISC-V chip\\[1mm]{\mdseries\scriptsize\color{black!60}same as in simulation}};
+    \node[part] (memory) at (60mm, 4.75mm) {memory};
+    \node[part] (serial) at (60mm, -4.75mm) {serial port};
+    \draw[wire] (clock.east) -- ([yshift=2.5mm]chip.west);
+    \draw[wire] (reset.east) -- ([yshift=-2.5mm]chip.west);
+    \draw[wire] (memory.west) -- ([yshift=2.5mm]chip.east);
+    \draw[wire] (serial.west) -- ([yshift=-2.5mm]chip.east);
+    \node[anchor=south west, inner sep=0, text=black!65, font=\sffamily\scriptsize\bfseries]
+      (label) at ([yshift=2.5mm]clock.north west) {Arty A7-100T board (Artix-7 FPGA)};
+    \node[draw=black!65, dashed, line width=0.6pt, rounded corners=4pt, inner sep=2.5mm,
+      fit=(clock)(reset)(chip)(memory)(serial)(label)] {};
+  \end{tikzpicture}
   \caption{What we added around the chip for the FPGA.}
   \Description{The RISC-V chip in the middle with clock, reset button, memory and serial port around it.}
   \label{fig:board}
-\end{figure*}
+\end{figure}
 
-\begin{figure}[H]
+\begin{figure}[tb]
   \centering
 \begin{terminal}
 [uart] Hello world chip 0
@@ -326,15 +346,15 @@ they don't match, the run fails.
 memory was being built out of flip-flops instead of the FPGA's memory blocks. We rewrote it so
 Vivado recognized it, and it went from 226\% of the FPGA down to 55\% (Figure~\ref{fig:fpgafix}).
 
-\section{Results}
-
-\begin{figure*}[t]
+\begin{figure}[tb]
   \centering
-  \includegraphics[width=0.6\textwidth]{l1_l2.png}
-  \caption{How much slower the chip is with a smaller L1 cache.}
-  \Description{Bar chart: 15.5 percent slower at 4 KB, 7.5 at 8 KB, 1.5 at 16 KB, about the same for both L2 sizes.}
-  \label{fig:l1l2}
-\end{figure*}
+  \includegraphics[width=\linewidth]{fpga_fix.png}
+  \caption{FPGA usage before and after the memory fix.}
+  \Description{Bar chart: LUTs 226 to 55 percent, flip-flops 220 to 13 percent.}
+  \label{fig:fpgafix}
+\end{figure}
+
+\section{Results}
 
 \subsection{Cache sizes}
 
@@ -343,6 +363,22 @@ Every one of the 232 benchmark runs passed and matched Spike. A 4~KB L1 cache ma
 bigger L2 didn't help at all, because these programs are small enough to fit anyway. Some programs
 were hit a lot harder than others (Figure~\ref{fig:bench}), and
 Figure~\ref{fig:benchrows} shows a few of the actual runs.
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=\linewidth]{l1_l2.png}
+  \caption{How much slower the chip is with a smaller L1 cache.}
+  \Description{Bar chart: 15.5 percent slower at 4 KB, 7.5 at 8 KB, 1.5 at 16 KB, about the same for both L2 sizes.}
+  \label{fig:l1l2}
+\end{figure}
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{benchmarks.png}
+  \caption{Programs hit hardest by a 4~KB L1.}
+  \Description{Bar chart: rsort 2.65x and nsichneu 2.57x slower, others between 1.07x and 1.47x.}
+  \label{fig:bench}
+\end{figure}
 
 \begin{figure}[H]
   \centering
@@ -359,14 +395,6 @@ embench      nsichneu        passed  10493084  1340.64
   \label{fig:benchrows}
 \end{figure}
 
-\begin{figure}[H]
-  \centering
-  \includegraphics[width=0.7\linewidth]{benchmarks.png}
-  \caption{Programs hit hardest by a 4~KB L1.}
-  \Description{Bar chart: rsort 2.65x and nsichneu 2.57x slower, others between 1.07x and 1.47x.}
-  \label{fig:bench}
-\end{figure}
-
 \subsection{Speedup}
 
 On a 96-core lab server, running 24 simulations at once was 14.5$\times$ faster than one at a time
@@ -374,13 +402,13 @@ On a 96-core lab server, running 24 simulations at once was 14.5$\times$ faster 
 slowest run. On a laptop it stopped at about 3$\times$. The whole benchmark sweep, 9.6 hours of
 simulation, finished in under an hour on the laptop.
 
-\begin{figure*}[t]
+\begin{figure}[H]
   \centering
-  \includegraphics[width=0.6\textwidth]{speedup.png}
+  \includegraphics[width=\linewidth]{speedup.png}
   \caption{How much faster it gets with more simulations at once.}
   \Description{Line chart: server reaches 14.5x at 24, laptop levels off around 2.9x.}
   \label{fig:speedup}
-\end{figure*}
+\end{figure}
 
 \subsection{Two chips}
 
@@ -399,7 +427,7 @@ because the rest of the path stays the same.
 We ran all 8 two-chip designs at the same time with the parallel sweep, and all 16 runs passed
 (Figure~\ref{fig:chipletcsv}). The L1 size didn't matter at all, because messages skip the cache.
 
-\begin{figure}[H]
+\begin{figure}[tb]
   \centering
 \begin{terminal}
 design                 program   status  time (s)
@@ -426,16 +454,7 @@ is supposed to: it tests misaligned memory accesses, which this chip leaves to s
 After the memory fix the design fits with room to spare and runs at 50~MHz
 (Figure~\ref{fig:fpgause}). We never got to try it on a real board.
 
-
-\begin{figure}[H]
-  \centering
-  \includegraphics[width=\linewidth]{fpga_fix.png}
-  \caption{FPGA usage before and after the memory fix.}
-  \Description{Bar chart: LUTs 226 to 55 percent, flip-flops 220 to 13 percent.}
-  \label{fig:fpgafix}
-\end{figure}
-
-\begin{figure}[H]
+\begin{figure}[tb]
   \centering
   \includegraphics[width=\linewidth]{fpga_use.png}
   \caption{How much of the FPGA the final design uses.}
@@ -448,7 +467,7 @@ After the memory fix the design fits with room to spare and runs at 50~MHz
 Everything runs from the top of the repo with a few commands (Figure~\ref{fig:howto}). You need
 Java, Verilator, a RISC-V compiler and Spike installed first.
 
-\begin{figure}[H]
+\begin{figure}[tb]
   \centering
 \begin{terminal}
 # setup (once)
