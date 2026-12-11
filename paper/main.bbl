@@ -2,7 +2,7 @@
 %%% Do NOT edit. File created by BibTeX with style
 %%% ACM-Reference-Format-Journals [18-Jan-2012].
 
-\begin{thebibliography}{13}
+\begin{thebibliography}{9}
 
 %%% ====================================================================
 %%% NOTE TO THE USER: you can override these defaults by providing
@@ -100,39 +100,6 @@
 \newblock
 
 
-\bibitem[Karandikar et~al\mbox{.}(2026)]%
-        {chia}
-\bibfield{author}{\bibinfo{person}{Sagar Karandikar} {et~al\mbox{.}}}
-  \bibinfo{year}{2026}\natexlab{}.
-\newblock \bibinfo{title}{{CHIA}: An Open-Source Framework for Principled,
-  Agentic {AI}-Driven Hardware/Software Co-Design Research}.
-\newblock \bibinfo{howpublished}{arXiv:2606.27350}.
-\newblock
-\newblock
-\shownote{Originally named Chipyard Intelligent Agents.
-  \url{https://arxiv.org/abs/2606.27350}}.
-
-
-\bibitem[Karandikar et~al\mbox{.}(2018)]%
-        {firesim}
-\bibfield{author}{\bibinfo{person}{Sagar Karandikar}, \bibinfo{person}{Howard
-  Mao}, \bibinfo{person}{Donggyu Kim}, \bibinfo{person}{David Biancolin},
-  \bibinfo{person}{Alon Amid}, \bibinfo{person}{Dayeol Lee},
-  \bibinfo{person}{Nathan Pemberton}, \bibinfo{person}{Emmanuel Amaro},
-  \bibinfo{person}{Colin Schmidt}, \bibinfo{person}{Aditya Chopra},
-  \bibinfo{person}{Qijing Huang}, \bibinfo{person}{Kyle Kovacs},
-  \bibinfo{person}{Borivoje Nikoli{\'c}}, \bibinfo{person}{Randy Katz},
-  \bibinfo{person}{Jonathan Bachrach}, {and} \bibinfo{person}{Krste
-  Asanovi{\'c}}.} \bibinfo{year}{2018}\natexlab{}.
-\newblock \showarticletitle{FireSim: FPGA-Accelerated Cycle-Exact Scale-Out
-  System Simulation in the Public Cloud}. In
-  \bibinfo{booktitle}{\emph{Proceedings of the 45th Annual International
-  Symposium on Computer Architecture (ISCA)}}. \bibinfo{publisher}{IEEE Press},
-  \bibinfo{address}{Piscataway, NJ, USA}, \bibinfo{pages}{29--42}.
-\newblock
-\href{https://doi.org/10.1109/ISCA.2018.00014}{doi:\nolinkurl{10.1109/ISCA.2018.00014}}
-
-
 \bibitem[{RISC-V International}(2026)]%
         {riscvtests}
 \bibfield{author}{\bibinfo{person}{{RISC-V International}}.}
@@ -152,33 +119,13 @@
 \newblock
 
 
-\bibitem[{UC Berkeley}(2026a)]%
+\bibitem[{UC Berkeley}(2026)]%
         {chippy}
 \bibfield{author}{\bibinfo{person}{{UC Berkeley}}.}
-  \bibinfo{year}{2026}\natexlab{a}.
+  \bibinfo{year}{2026}\natexlab{}.
 \newblock \bibinfo{title}{Chippy: A Mini, Modular Version of Chipyard}.
 \newblock
   \bibinfo{howpublished}{\url{https://github.com/ucb-substrate/chippy}}.
-\newblock
-
-
-\bibitem[{UC Berkeley}(2026b)]%
-        {iris}
-\bibfield{author}{\bibinfo{person}{{UC Berkeley}}.}
-  \bibinfo{year}{2026}\natexlab{b}.
-\newblock \bibinfo{title}{Iris: A Chiplet System Built with Chippy}.
-\newblock \bibinfo{howpublished}{\url{https://github.com/ucb-substrate/iris}}.
-\newblock
-
-
-\bibitem[{UCIe Consortium}(2022)]%
-        {ucie}
-\bibfield{author}{\bibinfo{person}{{UCIe Consortium}}.}
-  \bibinfo{year}{2022}\natexlab{}.
-\newblock \bibinfo{title}{Universal Chiplet Interconnect Express (UCIe)
-  Specification}.
-\newblock
-  \bibinfo{howpublished}{\url{https://www.uciexpress.org/specifications}}.
 \newblock
 
 

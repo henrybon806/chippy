@@ -54,4 +54,4 @@ Code is in examples/fpga (src for the chisel, vsrc for verilog, vivado for the b
 
 ## More
 
-Graphs and results are in the README in each example folder. The paper is in paper/main.pdf.
+Graphs and results are in the README in each example folder.
