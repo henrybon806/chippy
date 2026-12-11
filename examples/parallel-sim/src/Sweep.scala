@@ -142,6 +142,19 @@ object Sweep {
         s"$b does not exist. You may have to run `make` in examples/software/ to build it first"
       )
     }
+    // A multi-chip design runs workload directories (one chip<i>.riscv per
+    // chip), a single-chip one runs binaries, so a sweep can't mix them.
+    val chipCounts = designs.map(_.chips).distinct
+    require(chipCounts.size == 1, s"all designs in a sweep must have the same number of chips, got ${chipCounts.mkString(", ")}")
+    val chips = chipCounts.head
+    if (chips > 1) {
+      require(!options.fast, "multi-chip designs need fast = false: +loadmem would load one binary into every chip")
+      binaries.foreach { b =>
+        (0 until chips).map(i => b / MultiChip.programFile(i)).foreach { f =>
+          require(os.isFile(f), s"$f does not exist: a $chips-chip workload is a directory with chip0.riscv to chip${chips - 1}.riscv")
+        }
+      }
+    }
     if (sys.env.get("RISCV").forall(_.isEmpty))
       throw new IllegalStateException(
         "$RISCV is not set; it must point at a spike/fesvr install (with include/ and lib/)"
@@ -208,7 +221,8 @@ object Sweep {
   /** Build-cache key: everything about a design's simulator that a sweep's
     * options decide. */
   def buildKey(design: DesignPoint, options: SweepOptions): String = {
-    val spec = s"${design.cache}|${options.backend}|fast=${options.fast}|assertions=${options.assertions}"
+    val chips = if (design.chips == 1) "" else s"|chips=${design.chips}|link=${design.linkBits}"
+    val spec = s"${design.cache}$chips|${options.backend}|fast=${options.fast}|assertions=${options.assertions}"
     java.security.MessageDigest
       .getInstance("SHA-256")
       .digest(spec.getBytes("UTF-8"))
@@ -241,7 +255,7 @@ object Sweep {
       log(s"[${design.name}] elaborating")
       elaborationLock.synchronized {
         ChiselStage.emitSystemVerilogFile(
-          new SimTop(options.fast)(design.params),
+          design.simTop(options.fast),
           args = Array("--target-dir", rtlDir.toString)
         )
       }
@@ -305,7 +319,8 @@ object Sweep {
     val simLog = dir / "simulation.log"
     os.remove.all(dir)
     os.makeDir.all(dir)
-    os.symlink(dir / SweepHarness.programFile, binary)
+    if (design.chips == 1) os.symlink(dir / SweepHarness.programFile, binary)
+    else (0 until design.chips).foreach(i => os.symlink(dir / MultiChip.programFile(i), binary / MultiChip.programFile(i)))
 
     val args = SimScripts.runArgs(options.backend, options.fast) ++ options.plusArgs
     val runStart = now()
@@ -383,7 +398,7 @@ object Sweep {
 
   private def rowColumns(r: RunResult, metrics: Seq[String]): Seq[(String, String)] =
     Seq("design" -> r.design.name) ++
-      r.design.cache.columns ++
+      r.design.columns ++
       Seq(
         "suite" -> suiteName(r.binary),
         "binary" -> binaryName(r.binary),
