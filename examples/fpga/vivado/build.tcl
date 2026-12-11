@@ -41,6 +41,9 @@ foreach line [split [read $fl] "\n"] {
   # FPGA: the latch-based clock gate (EICG_wrapper_fpga.v) and memories
   # Vivado cannot map to block RAM as generated.
   if {[file exists "[file rootname [file tail $f]]_fpga.v"]} continue
+  # Simulation-only assertion checkers: they reference signals by hierarchical
+  # name and only make sense when bound in by the simulator.
+  if {[string match "verification/*" [string trimleft $f "./"]]} continue
   set path [file join rtl $f]
   if {[file extension $path] eq ".sv"} {
     read_verilog -sv $path

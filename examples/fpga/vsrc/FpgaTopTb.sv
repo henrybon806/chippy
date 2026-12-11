@@ -10,6 +10,7 @@
 // Plusargs:
 //   +timeout_ms=<n>   simulated-time limit (default 20 ms)
 //   +expect=<string>  line prefix that means success (default "Hello world chip")
+//   +fail=<string>    line prefix that means failure (default "TEST FAIL")
 `timescale 1ns / 1ps
 
 module FpgaTopTb;
@@ -40,7 +41,12 @@ module FpgaTopTb;
   // ---- UART receiver ----
   string line = "";
   string expect_str;
+  string fail_str;
   integer timeout_ms;
+
+  function automatic bit starts_with(string s, string prefix);
+    return s.len() >= prefix.len() && s.substr(0, prefix.len() - 1) == prefix;
+  endfunction
 
   task automatic uart_receive_byte(output byte b);
     @(negedge uart_tx);        // start bit
@@ -56,6 +62,7 @@ module FpgaTopTb;
   initial begin
     if (!$value$plusargs("timeout_ms=%d", timeout_ms)) timeout_ms = 20;
     if (!$value$plusargs("expect=%s", expect_str)) expect_str = "Hello world chip";
+    if (!$value$plusargs("fail=%s", fail_str)) fail_str = "TEST FAIL";
 
     $display("[tb] holding reset");
     #200 rst_n = 1'b1;
@@ -69,10 +76,14 @@ module FpgaTopTb;
       if (b == 8'h0d) continue;  // CR
       if (b == 8'h0a) begin      // LF: end of line
         $display("[uart] %s", line);
-        if (line.substr(0, expect_str.len() - 1) == expect_str) begin
+        if (starts_with(line, expect_str)) begin
           $display("[tb] PASS: got \"%s\" after %0d core cycles (%0t ns)",
                    line, core_cycles, $time);
           $finish;
+        end
+        if (starts_with(line, fail_str)) begin
+          $display("[tb] FAIL: got \"%s\" after %0d core cycles", line, core_cycles);
+          $fatal(1, "program reported failure");
         end
         line = "";
       end else begin
