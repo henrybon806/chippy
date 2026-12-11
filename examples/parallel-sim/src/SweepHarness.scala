@@ -2,7 +2,7 @@ package examples.parallelsim
 
 import chisel3._
 import chisel3.util._
-import chisel3.experimental.{DoubleParam, ExtModule, IntParam}
+import chisel3.experimental.{DoubleParam, ExtModule, IntParam, StringParam}
 import chisel3.experimental.dataview._
 import org.chipsalliance.cde.config.Parameters
 import org.chipsalliance.diplomacy.lazymodule._
@@ -159,10 +159,11 @@ class SweepTestDriver extends ExtModule {
   * array as `char*`, which only VCS provides; under Verilator it crashes. The
   * TSI/HTIF C++ itself is chippy's.
   *
-  * @param fast also pass `+loadmem=program.riscv`, for a `FastRAM` harness
+  * @param fast also pass `+loadmem=<program>`, for a `FastRAM` harness
+  * @param program the binary to run, relative to the working directory
   */
-class ProgramSimTSI(fast: Boolean = false)
-    extends BlackBox(Map("FAST" -> IntParam(if (fast) 1 else 0)))
+class ProgramSimTSI(fast: Boolean = false, program: String = SweepHarness.programFile)
+    extends BlackBox(Map("FAST" -> IntParam(if (fast) 1 else 0), "PROGRAM" -> StringParam(program)))
     with HasBlackBoxResource {
 
   val io = IO(new Bundle {
@@ -206,10 +207,10 @@ object SweepHarnessConnections {
   }
 
   /** Returns the TSI exit status: 0 while running, `code << 1 | 1` on exit. */
-  private def connectTsi(tsi: Option[TSIIO], clock: Clock, reset: Reset, fast: Boolean): UInt = {
+  private def connectTsi(tsi: Option[TSIIO], clock: Clock, reset: Reset, fast: Boolean, program: String): UInt = {
     val exit = tsi
       .map { s =>
-        val sim = Module(new ProgramSimTSI(fast))
+        val sim = Module(new ProgramSimTSI(fast, program))
         sim.io.clock := clock
         sim.io.reset := reset
         sim.io.tsi <> s
@@ -221,25 +222,26 @@ object SweepHarnessConnections {
 
   /** Connect a `SerialRAM` (or `FastRAM` when `fast`) and [[ProgramSimTSI]]
     * to the serial-TL port. With `fast`, the binary is preloaded with
-    * `+loadmem` instead of being written over TSI. Returns the TSI exit
-    * status. */
+    * `+loadmem` instead of being written over TSI. `program` is the binary
+    * this chip runs. Returns the TSI exit status. */
   def connectSerialTLAndBoot(
       serial_tl: DecoupledExternalSyncPhitIO,
       serdesser: TLSerdesser,
       clock: Clock,
       reset: Reset,
-      fast: Boolean
+      fast: Boolean,
+      program: String = SweepHarness.programFile
   )(implicit p: Parameters): UInt = {
     if (fast) {
       val ram = Module(LazyModule(new FastRAM(serdesser, p(SerialTLKey)(0), chipId = 0)(serdesser.p)).module)
       ram.io.ser.in <> serial_tl.out
       serial_tl.in <> ram.io.ser.out
-      connectTsi(ram.io.tsi.map(_.viewAs[TSIIO]), clock, reset, fast = true)
+      connectTsi(ram.io.tsi.map(_.viewAs[TSIIO]), clock, reset, fast = true, program)
     } else {
       val ram = Module(LazyModule(new SerialRAM(serdesser, p(SerialTLKey)(0))(serdesser.p)).module)
       ram.io.ser.in <> serial_tl.out
       serial_tl.in <> ram.io.ser.out
-      connectTsi(ram.io.tsi.map(_.viewAs[TSIIO]), clock, reset, fast = false)
+      connectTsi(ram.io.tsi.map(_.viewAs[TSIIO]), clock, reset, fast = false, program)
     }
   }
 }

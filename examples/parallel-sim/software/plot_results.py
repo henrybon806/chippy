@@ -155,7 +155,7 @@ def plot_speedup(out, specs):
     ax.set_xticks(sorted({int(r["parallelism"]) for _, p in specs for r in csv.DictReader(open(p))}))
     ax.set_xlabel("simulations run at once", color=TEXT)
     ax.set_ylabel("speedup over one at a time", color=TEXT)
-    ax.set_title("Parallel speedup on a 12-core laptop (6 performance + 6 efficiency cores)",
+    ax.set_title("Parallel speedup: simulations run at once vs. one at a time",
                  color=TEXT, loc="left", fontsize=10)
     ax.legend(frameon=False, labelcolor=TEXT, loc="upper left")
     fig.tight_layout()
