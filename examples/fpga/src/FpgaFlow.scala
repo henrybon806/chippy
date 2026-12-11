@@ -37,6 +37,20 @@ object FpgaFlow {
       .filter(_.nonEmpty)
       .map(l => rtlDir / os.RelPath(l.stripPrefix("./")))
 
+  /** FPGA replacements for generated modules: each `vsrc/<name>_fpga.v`
+    * stands in for `rtl/<name>.v` or `.sv` (the clock gate, and memories
+    * Vivado cannot map to block RAM as generated). */
+  def fpgaReplacements(fpgaDir: os.Path): Seq[os.Path] =
+    os.list(fpgaDir / "vsrc").filter(_.last.endsWith("_fpga.v")).sorted
+
+  /** [[rtlSources]] with the FPGA replacements swapped in, so simulation
+    * runs the same RTL as the FPGA. */
+  def fpgaSources(rtlDir: os.Path, fpgaDir: os.Path): Seq[os.Path] = {
+    val replacements = fpgaReplacements(fpgaDir)
+    val replaced = replacements.map(_.last.stripSuffix("_fpga.v")).toSet
+    rtlSources(rtlDir).filterNot(f => replaced(f.baseName)) ++ replacements
+  }
+
   /** The bind file that switches on the assertion checkers (TileLink
     * monitors, core asserts). `filelist.f` lists the checker modules but not
     * this file, so without it they are compiled but never instantiated.
@@ -58,7 +72,7 @@ object FpgaFlow {
     val simDir = fpgaDir / "build" / "sim"
     os.remove.all(simDir)
     os.makeDir.all(simDir)
-    val files = rtlSources(rtlDir) ++
+    val files = fpgaSources(rtlDir, fpgaDir) ++
       (if (assertions) assertionSources(rtlDir) else Nil) ++ Seq(
         fpgaDir / "vsrc" / "FpgaMmcm_sim.v",
         fpgaDir / "vsrc" / "FpgaTopTb.sv"
@@ -154,8 +168,10 @@ object FpgaFlow {
     // so put the image there and next to the memory module.
     os.copy(hex, bundle / "bram.hex")
     os.copy(hex, bundle / "rtl" / "bram.hex")
-    for (f <- Seq("FpgaMmcm.v", "EICG_wrapper_fpga.v"))
-      os.copy(fpgaDir / "vsrc" / f, bundle / f)
+    // FpgaMmcm.v, and every <name>_fpga.v, which build.tcl reads in place of
+    // rtl/<name>.v or .sv.
+    for (f <- (fpgaDir / "vsrc" / "FpgaMmcm.v") +: fpgaReplacements(fpgaDir))
+      os.copy(f, bundle / f.last)
     for (f <- os.list(fpgaDir / "vivado"))
       os.copy(f, bundle / f.last)
     bundle

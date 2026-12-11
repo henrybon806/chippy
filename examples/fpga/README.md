@@ -12,7 +12,7 @@ the BRAM and prints `Hello world chip 0` over UART.
 | | |
 | --- | --- |
 | Board | **None yet.** Paper target: Digilent Arty A7-100T (`xc7a100tcsg324-1`) |
-| Vivado version | **None yet.** Scripts are written for Vivado 2023.2 or newer, in batch mode on Linux |
+| Vivado version | **2025.2**, batch mode on a Linux lab server (scripts need 2023.2 or newer) |
 | Core clock | 50 MHz (100 MHz board clock → MMCM) |
 | Later options | AWS EC2 F2 instance, or a borrowed physical board |
 
@@ -21,12 +21,39 @@ the BRAM and prints `Hello world chip 0` over UART.
 | Verilog for the FPGA top | ✅ emitted by Mill |
 | `hello` on the FPGA top in Verilator RTL simulation | ✅ passes: `Hello world chip 0` after 87,257 core cycles |
 | RTL assertions (TileLink monitors, core) during that run | ✅ enabled, none fire |
-| Vivado synth → place and route → bitstream | ⏳ scripts written and linted, **not yet run** (no Vivado) |
+| Vivado synth → place and route → bitstream | ✅ `FpgaTop.bit` built; timing met at 50 MHz (see [Implementation results](#implementation-results)) |
 | `hello` on a real board | ⏳ needs a board |
 
-We have no FPGA board and no Vivado install, so Part 1 is verified in simulation: Verilator runs
-the exact RTL that would go on the FPGA (MMCM model, reset, BRAM, UART pins) cycle by cycle, and a
-testbench decodes the UART pin the way the PC on the other end of the USB cable would.
+We have no FPGA board, so the design is verified in simulation: Verilator runs the exact RTL that
+goes on the FPGA (MMCM model, reset, BRAM, UART pins, and the `_fpga.v` replacements) cycle by
+cycle, and a testbench decodes the UART pin the way the PC on the other end of the USB cable would.
+Vivado then implements that RTL for the Arty's part.
+
+## Implementation results
+
+Vivado 2025.2, `xc7a100tcsg324-1`, `build.tcl` defaults (post-route):
+
+| Resource | Used | Available | Utilization |
+| --- | ---: | ---: | ---: |
+| Slice LUTs | 35,024 | 63,400 | 55.2% |
+| Slice registers | 16,084 | 126,800 | 12.7% |
+| Block RAM tiles | 104.5 | 135 | 77.4% |
+| DSPs | 25 | 240 | 10.4% |
+
+- **Timing:** met at 50 MHz. Worst setup slack 0.226 ns, worst hold slack 0.026 ns, no failing
+  endpoints.
+- **Power estimate:** 0.50 W (0.40 W dynamic, 0.10 W static).
+- **DRC:** no errors; only DSP pipelining warnings.
+- **Where it goes:** the FPU is the largest block (13.9k LUTs, 40% of the design), then the core
+  (6.4k), the frontend with the I$ (4.6k), the L2 controller (3.6k) and the D$ (2.9k). Block RAM
+  holds the 256 KiB main memory (64 RAMB36), the 32 KiB L1s (16) and the 64 KiB L2 (16).
+
+The first run did not fit: 143k LUTs (226%) and 278k registers (220%). firtool emits the D$ data
+array as one 512 x 512-bit memory with 64 byte enables, which Vivado cannot map to block RAM, so it
+built it from 262k flip-flops and 107k LUTs. `vsrc/rockettile_dcache_data_arrays_0_512x512_fpga.v`
+splits it into eight 512 x 64-bit lanes with 8 byte enables each, Xilinx's byte-write template (one
+RAMB36 per lane). A random Verilator comparison against the generated module found no mismatches
+over 149k reads, and `hello` still passes in 87,257 cycles with it.
 
 ## Prerequisites
 
@@ -165,7 +192,9 @@ should see `Hello world chip 0`. LEDs: LD4 = MMCM locked, LD5 = SoC out of reset
 | `src/FpgaFlow.scala` | the flow as Scala functions (software, emit, Verilator, Vivado bundle) |
 | `vsrc/FpgaMmcm.v` | real MMCM (Xilinx `MMCME2_BASE`), for Vivado |
 | `vsrc/FpgaMmcm_sim.v` | divide-by-2 MMCM model, for simulation |
-| `vsrc/EICG_wrapper_fpga.v` | latch-free replacement for rocket-chip's clock gate, for Vivado |
+| `vsrc/<name>_fpga.v` | FPGA replacements for generated `rtl/<name>` files, used by both Vivado and the Verilator sim: |
+| `vsrc/EICG_wrapper_fpga.v` | latch-free replacement for rocket-chip's clock gate |
+| `vsrc/rockettile_dcache_data_arrays_0_512x512_fpga.v` | D$ data array as eight byte-write block RAMs |
 | `vsrc/FpgaTopTb.sv` | testbench: board clock, reset button, UART receiver, pass/timeout |
 | `software/` | bare-metal `hello` that prints over UART, linker script, `.hex` converter |
 | `vivado/` | `build.tcl`, `program.tcl`, `arty_a7_100t.xdc` |
@@ -206,6 +235,7 @@ without libc (`-march=rv64imac`), so any bare-metal RISC-V GCC works. To add ano
 | `%Error: ... Assertion failed ... TLMonitor` | a TileLink protocol bug; the message names the source line |
 | `ClassNotFoundException: xsbt.CompilerInterface` from Mill | stale Mill server: `./mill shutdown` and retry |
 | Garbled characters on a real board | baud mismatch: the core clock and `coreFreqMHz` disagree |
+| Vivado: `UTLZ-1` over-utilized registers or LUTs | a generated memory was built from flip-flops instead of block RAM: look for it in `utilization_hier.rpt` and add a `vsrc/<name>_fpga.v` (as for the D$ data array). A config change that renames a memory needs a new replacement |
 | Nothing on a real board | try the other USB serial port; press RESET after opening it; check LD4 and LD5 are on |
 
 ## Part 2: benchmarks
@@ -274,7 +304,6 @@ has none. Next step: a RISC-V toolchain with newlib.
 
 ## Next steps
 
-- **Run Vivado** (lab server or AWS) to get real utilization and timing, then fix anything it finds.
 - **Run on hardware** once a board is available, or port the top to an AWS F2 shell.
 - **UART bootloader**, so new programs load without rebuilding the bitstream (needed for Part 2's
   many benchmarks).
