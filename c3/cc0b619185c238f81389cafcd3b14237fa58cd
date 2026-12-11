@@ -1,0 +1,25 @@
+explanations.md
+  h_50e16a38985105 1-4,7,14,28,31,35,40,42,44,52,69,72,74,79,82,87-89
+  s_afa9a42f5f63ee::t_11891e0f82a057 5-6,8-13,15-27,29-30,32-34,36-39,41,43,45-51,53-68,70-71,73,75-78,80-81,83-86,90-91
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "c3cc0b619185c238f81389cafcd3b14237fa58cd",
+  "prompts": {},
+  "humans": {
+    "h_50e16a38985105": {
+      "author": "Henry Bonomolo <hbono@berkeley.edu>"
+    }
+  },
+  "sessions": {
+    "s_afa9a42f5f63ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "57ad5b1c-ef11-4159-8bd1-373675038bb0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Bonomolo <hbono@berkeley.edu>"
+    }
+  }
+}
