@@ -1,0 +1,107 @@
+examples/fpga/README.md
+  s_afa9a42f5f63ee::t_b9f1866534af75 15,24,27-56,195-197,238
+examples/fpga/src/FpgaFlow.scala
+  s_afa9a42f5f63ee::t_ae0101189e6f22 40-53,75,171-174
+examples/fpga/vivado/build.tcl
+  s_afa9a42f5f63ee::t_e94db369c3ba85 40-43,56
+examples/fpga/vsrc/EICG_wrapper_fpga.v
+  s_afa9a42f5f63ee::t_f72f820344c695 5-6
+examples/fpga/vsrc/rockettile_dcache_data_arrays_0_512x512_fpga.v
+  s_afa9a42f5f63ee::t_142acfc9bd9351 1-62
+examples/parallel-sim/.gitignore
+  s_afa9a42f5f63ee::t_0a21fad1cbf7d3 1
+examples/parallel-sim/.scalafmt.conf
+  s_afa9a42f5f63ee::t_33b41a6b4aa94b 1-2
+examples/parallel-sim/README.md
+  s_afa9a42f5f63ee::t_44a929454ae153 5-295
+examples/parallel-sim/build.mill
+  s_afa9a42f5f63ee::t_6b62ac84c79be8 1-32
+examples/parallel-sim/resources/csrc/ProgramSimTSI.cc
+  s_afa9a42f5f63ee::t_e1f113057d8b87 1-56
+examples/parallel-sim/resources/vsrc/ProgramSimTSI.sv
+  s_afa9a42f5f63ee::t_9a80e61b8ef456 1-86
+examples/parallel-sim/results/chiplet.csv
+  s_afa9a42f5f63ee::t_723d9e9006c031 1-9
+examples/parallel-sim/results/cycles.csv
+  s_afa9a42f5f63ee::t_9d96b620ac9d9e 1-30
+examples/parallel-sim/results/speedup_12runs.csv
+  s_afa9a42f5f63ee::t_570aebb9cc6506 1-8
+examples/parallel-sim/results/speedup_eda2_48runs.csv
+  s_afa9a42f5f63ee::t_14537eec5930bd 1-8
+examples/parallel-sim/results/summary.md
+  s_afa9a42f5f63ee::t_da2f5c6830e5d1 1-37
+examples/parallel-sim/software/.gitignore
+  s_afa9a42f5f63ee::t_3c317696727287 1
+examples/parallel-sim/software/Makefile
+  s_afa9a42f5f63ee::t_3e62dea9cb0531 1-14
+examples/parallel-sim/software/benchmarks.sh
+  s_afa9a42f5f63ee::t_b6871e3e0e1862 1-104
+examples/parallel-sim/software/embench/boardsupport.c
+  s_afa9a42f5f63ee::t_530fcf7ba14453 1-41
+examples/parallel-sim/software/embench/boardsupport.h
+  s_afa9a42f5f63ee::t_87a65a00be721d 1-4
+examples/parallel-sim/software/embench/link.ld
+  s_afa9a42f5f63ee::t_26b5fb3ad7df38 1-53
+examples/parallel-sim/software/exit.S
+  s_afa9a42f5f63ee::t_d7c0fd5299e0c7 1-24
+examples/parallel-sim/software/link.ld
+  s_afa9a42f5f63ee::t_79fe3e20d12f54 1-12
+examples/parallel-sim/software/multichip/build.sh
+  s_afa9a42f5f63ee::t_955b89d81d7240 1-27
+examples/parallel-sim/software/multichip/mailbox.h
+  s_afa9a42f5f63ee::t_3886abae8f7e9d 1-29
+examples/parallel-sim/software/multichip/pingpong/chip0.c
+  s_afa9a42f5f63ee::t_f01805d0dca1e4 1-24
+examples/parallel-sim/software/multichip/pingpong/chip1.c
+  s_afa9a42f5f63ee::t_84097490059249 1-16
+examples/parallel-sim/software/multichip/stream/chip0.c
+  s_afa9a42f5f63ee::t_eab26cb58cb832 1-34
+examples/parallel-sim/software/multichip/stream/chip1.c
+  s_afa9a42f5f63ee::t_41adcf475f546e 1-19
+examples/parallel-sim/software/plot_results.py
+  s_afa9a42f5f63ee::t_8b6f141c7532e7 1-182
+examples/parallel-sim/software/spike_ref.sh
+  s_afa9a42f5f63ee::t_ae943d4a47e642 1-20
+examples/parallel-sim/src/Design.scala
+  s_afa9a42f5f63ee::t_81a122ab5bf0c4 1-90
+examples/parallel-sim/src/ExampleSweep.scala
+  s_afa9a42f5f63ee::t_da36d96e371ccf 1-62
+examples/parallel-sim/src/MultiChip.scala
+  s_afa9a42f5f63ee::t_1bfc8543079d77 1-145
+examples/parallel-sim/src/RocketChip.scala
+  s_afa9a42f5f63ee::t_fdc7c9865c4b0b 1-330
+examples/parallel-sim/src/Sweep.scala
+  s_afa9a42f5f63ee::t_dbcc6e20adbdfd 1-577
+examples/parallel-sim/src/SweepHarness.scala
+  s_afa9a42f5f63ee::t_de370041906df0 1-297
+examples/parallel-sim/test/src/BenchmarkSpec.scala
+  s_afa9a42f5f63ee::t_651255255824df 1-134
+examples/parallel-sim/test/src/MultiChipSpec.scala
+  s_afa9a42f5f63ee::t_7989e65ae975cd 1-122
+examples/parallel-sim/test/src/ParallelSimSpec.scala
+  s_afa9a42f5f63ee::t_e59bb3b572a625 1-84
+paper/.gitignore
+  s_afa9a42f5f63ee::t_24f03367aee828 1-10
+paper/main.bbl
+  s_afa9a42f5f63ee::t_310b82b9a2b535 1-195
+paper/main.tex
+  s_afa9a42f5f63ee::t_755bced241557e 1-552
+paper/refs.bib
+  s_afa9a42f5f63ee::t_91ab3e4506ae0d 1-126
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "43efdf58c009019dbb3f3c805efd706f589090a8",
+  "prompts": {},
+  "sessions": {
+    "s_afa9a42f5f63ee": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "57ad5b1c-ef11-4159-8bd1-373675038bb0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Henry Bonomolo <hbono@berkeley.edu>"
+    }
+  }
+}
