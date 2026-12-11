@@ -1,0 +1,195 @@
+%%% -*-BibTeX-*-
+%%% Do NOT edit. File created by BibTeX with style
+%%% ACM-Reference-Format-Journals [18-Jan-2012].
+
+\begin{thebibliography}{13}
+
+%%% ====================================================================
+%%% NOTE TO THE USER: you can override these defaults by providing
+%%% customized versions of any of these macros before the \bibliography
+%%% command.  Each of them MUST provide its own final punctuation,
+%%% except for \shownote{} and \showURL{}.  The latter two
+%%% do not use final punctuation, in order to avoid confusing it with
+%%% the Web address.
+%%%
+%%% To suppress output of a particular field, define its macro to expand
+%%% to an empty string, or better, \unskip, like this:
+%%%
+%%% \newcommand{\showURL}[1]{\unskip}   % LaTeX syntax
+%%%
+%%% \def \showURL #1{\unskip}           % plain TeX syntax
+%%%
+%%% ====================================================================
+
+\ifx \showCODEN    \undefined \def \showCODEN     #1{\unskip}     \fi
+\ifx \showISBNx    \undefined \def \showISBNx     #1{\unskip}     \fi
+\ifx \showISBNxiii \undefined \def \showISBNxiii  #1{\unskip}     \fi
+\ifx \showISSN     \undefined \def \showISSN      #1{\unskip}     \fi
+\ifx \showLCCN     \undefined \def \showLCCN      #1{\unskip}     \fi
+\ifx \shownote     \undefined \def \shownote      #1{#1}          \fi
+\ifx \showarticletitle \undefined \def \showarticletitle #1{#1}   \fi
+\ifx \showURL      \undefined \def \showURL       {\relax}        \fi
+% The following commands are used for tagged output and should be
+% invisible to TeX
+\providecommand\bibfield[2]{#2}
+\providecommand\bibinfo[2]{#2}
+\providecommand\natexlab[1]{#1}
+\providecommand\showeprint[2][]{arXiv:#2}
+
+\bibitem[{AMD}(2025)]%
+        {vivado}
+\bibfield{author}{\bibinfo{person}{{AMD}}.} \bibinfo{year}{2025}\natexlab{}.
+\newblock \bibinfo{title}{Vivado Design Suite User Guide: Design Flows Overview
+  ({UG892})}.
+\newblock
+  \bibinfo{howpublished}{\url{https://docs.amd.com/r/en-US/ug892-vivado-design-flows-overview}}.
+\newblock
+
+
+\bibitem[Amid et~al\mbox{.}(2020)]%
+        {chipyard}
+\bibfield{author}{\bibinfo{person}{Alon Amid}, \bibinfo{person}{David
+  Biancolin}, \bibinfo{person}{Abraham Gonzalez}, \bibinfo{person}{Daniel
+  Grubb}, \bibinfo{person}{Sagar Karandikar}, \bibinfo{person}{Harrison Liew},
+  \bibinfo{person}{Albert Magyar}, \bibinfo{person}{Howard Mao},
+  \bibinfo{person}{Albert Ou}, \bibinfo{person}{Nathan Pemberton},
+  \bibinfo{person}{Paul Rigge}, \bibinfo{person}{Colin Schmidt},
+  \bibinfo{person}{John Wright}, \bibinfo{person}{Jerry Zhao},
+  \bibinfo{person}{Yakun~Sophia Shao}, \bibinfo{person}{Krste Asanovi{\'c}},
+  {and} \bibinfo{person}{Borivoje Nikoli{\'c}}.}
+  \bibinfo{year}{2020}\natexlab{}.
+\newblock \showarticletitle{Chipyard: Integrated Design, Simulation, and
+  Implementation Framework for Custom SoCs}.
+\newblock \bibinfo{journal}{\emph{IEEE Micro}} \bibinfo{volume}{40},
+  \bibinfo{number}{4} (\bibinfo{year}{2020}), \bibinfo{pages}{10--21}.
+\newblock
+\href{https://doi.org/10.1109/MM.2020.2996616}{doi:\nolinkurl{10.1109/MM.2020.2996616}}
+
+
+\bibitem[Asanovi{\'c} et~al\mbox{.}(2016)]%
+        {rocketchip}
+\bibfield{author}{\bibinfo{person}{Krste Asanovi{\'c}} {et~al\mbox{.}}}
+  \bibinfo{year}{2016}\natexlab{}.
+\newblock \bibinfo{booktitle}{\emph{The Rocket Chip Generator}}.
+\newblock \bibinfo{type}{{T}echnical {R}eport} UCB/EECS-2016-17.
+  \bibinfo{institution}{EECS Department, University of California, Berkeley}.
+\newblock
+
+
+\bibitem[Bachrach et~al\mbox{.}(2012)]%
+        {chisel}
+\bibfield{author}{\bibinfo{person}{Jonathan Bachrach}, \bibinfo{person}{Huy
+  Vo}, \bibinfo{person}{Brian Richards}, \bibinfo{person}{Yunsup Lee},
+  \bibinfo{person}{Andrew Waterman}, \bibinfo{person}{Rimas Avi{\v{z}}ienis},
+  \bibinfo{person}{John Wawrzynek}, {and} \bibinfo{person}{Krste
+  Asanovi{\'c}}.} \bibinfo{year}{2012}\natexlab{}.
+\newblock \showarticletitle{Chisel: Constructing Hardware in a Scala Embedded
+  Language}. In \bibinfo{booktitle}{\emph{Proceedings of the 49th Annual Design
+  Automation Conference (DAC)}}. \bibinfo{publisher}{ACM},
+  \bibinfo{address}{New York, NY, USA}, \bibinfo{pages}{1216--1225}.
+\newblock
+\href{https://doi.org/10.1145/2228360.2228584}{doi:\nolinkurl{10.1145/2228360.2228584}}
+
+
+\bibitem[{Embench Group}(2020)]%
+        {embench}
+\bibfield{author}{\bibinfo{person}{{Embench Group}}.}
+  \bibinfo{year}{2020}\natexlab{}.
+\newblock \bibinfo{title}{Embench-IoT 1.0}.
+\newblock \bibinfo{howpublished}{\url{https://github.com/embench/embench-iot}}.
+\newblock
+
+
+\bibitem[Karandikar et~al\mbox{.}(2026)]%
+        {chia}
+\bibfield{author}{\bibinfo{person}{Sagar Karandikar} {et~al\mbox{.}}}
+  \bibinfo{year}{2026}\natexlab{}.
+\newblock \bibinfo{title}{{CHIA}: An Open-Source Framework for Principled,
+  Agentic {AI}-Driven Hardware/Software Co-Design Research}.
+\newblock \bibinfo{howpublished}{arXiv:2606.27350}.
+\newblock
+\newblock
+\shownote{Originally named Chipyard Intelligent Agents.
+  \url{https://arxiv.org/abs/2606.27350}}.
+
+
+\bibitem[Karandikar et~al\mbox{.}(2018)]%
+        {firesim}
+\bibfield{author}{\bibinfo{person}{Sagar Karandikar}, \bibinfo{person}{Howard
+  Mao}, \bibinfo{person}{Donggyu Kim}, \bibinfo{person}{David Biancolin},
+  \bibinfo{person}{Alon Amid}, \bibinfo{person}{Dayeol Lee},
+  \bibinfo{person}{Nathan Pemberton}, \bibinfo{person}{Emmanuel Amaro},
+  \bibinfo{person}{Colin Schmidt}, \bibinfo{person}{Aditya Chopra},
+  \bibinfo{person}{Qijing Huang}, \bibinfo{person}{Kyle Kovacs},
+  \bibinfo{person}{Borivoje Nikoli{\'c}}, \bibinfo{person}{Randy Katz},
+  \bibinfo{person}{Jonathan Bachrach}, {and} \bibinfo{person}{Krste
+  Asanovi{\'c}}.} \bibinfo{year}{2018}\natexlab{}.
+\newblock \showarticletitle{FireSim: FPGA-Accelerated Cycle-Exact Scale-Out
+  System Simulation in the Public Cloud}. In
+  \bibinfo{booktitle}{\emph{Proceedings of the 45th Annual International
+  Symposium on Computer Architecture (ISCA)}}. \bibinfo{publisher}{IEEE Press},
+  \bibinfo{address}{Piscataway, NJ, USA}, \bibinfo{pages}{29--42}.
+\newblock
+\href{https://doi.org/10.1109/ISCA.2018.00014}{doi:\nolinkurl{10.1109/ISCA.2018.00014}}
+
+
+\bibitem[{RISC-V International}(2026)]%
+        {riscvtests}
+\bibfield{author}{\bibinfo{person}{{RISC-V International}}.}
+  \bibinfo{year}{2026}\natexlab{}.
+\newblock \bibinfo{title}{riscv-tests}.
+\newblock
+  \bibinfo{howpublished}{\url{https://github.com/riscv-software-src/riscv-tests}}.
+\newblock
+
+
+\bibitem[Snyder et~al\mbox{.}(2026)]%
+        {verilator}
+\bibfield{author}{\bibinfo{person}{Wilson Snyder} {et~al\mbox{.}}}
+  \bibinfo{year}{2026}\natexlab{}.
+\newblock \bibinfo{title}{Verilator}.
+\newblock \bibinfo{howpublished}{\url{https://www.veripool.org/verilator/}}.
+\newblock
+
+
+\bibitem[{UC Berkeley}(2026a)]%
+        {chippy}
+\bibfield{author}{\bibinfo{person}{{UC Berkeley}}.}
+  \bibinfo{year}{2026}\natexlab{a}.
+\newblock \bibinfo{title}{Chippy: A Mini, Modular Version of Chipyard}.
+\newblock
+  \bibinfo{howpublished}{\url{https://github.com/ucb-substrate/chippy}}.
+\newblock
+
+
+\bibitem[{UC Berkeley}(2026b)]%
+        {iris}
+\bibfield{author}{\bibinfo{person}{{UC Berkeley}}.}
+  \bibinfo{year}{2026}\natexlab{b}.
+\newblock \bibinfo{title}{Iris: A Chiplet System Built with Chippy}.
+\newblock \bibinfo{howpublished}{\url{https://github.com/ucb-substrate/iris}}.
+\newblock
+
+
+\bibitem[{UCIe Consortium}(2022)]%
+        {ucie}
+\bibfield{author}{\bibinfo{person}{{UCIe Consortium}}.}
+  \bibinfo{year}{2022}\natexlab{}.
+\newblock \bibinfo{title}{Universal Chiplet Interconnect Express (UCIe)
+  Specification}.
+\newblock
+  \bibinfo{howpublished}{\url{https://www.uciexpress.org/specifications}}.
+\newblock
+
+
+\bibitem[Waterman et~al\mbox{.}(2026)]%
+        {spike}
+\bibfield{author}{\bibinfo{person}{Andrew Waterman} {et~al\mbox{.}}}
+  \bibinfo{year}{2026}\natexlab{}.
+\newblock \bibinfo{title}{Spike {RISC-V} ISA Simulator}.
+\newblock
+  \bibinfo{howpublished}{\url{https://github.com/riscv-software-src/riscv-isa-sim}}.
+\newblock
+
+
+\end{thebibliography}

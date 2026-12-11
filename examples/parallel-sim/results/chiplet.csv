@@ -1,0 +1,9 @@
+design,l1_kb,link_bits,roundtrip_cycles,stream_bytes,stream_cycles
+2chip-l1-4k-link-1,4,1,784,2048,111298
+2chip-l1-4k-link-4,4,4,231,2048,36619
+2chip-l1-4k-link-8,4,8,159,2048,25024
+2chip-l1-4k-link-32,4,32,117,2048,17306
+2chip-l1-32k-link-1,32,1,784,2048,111298
+2chip-l1-32k-link-4,32,4,231,2048,36619
+2chip-l1-32k-link-8,32,8,159,2048,25024
+2chip-l1-32k-link-32,32,32,117,2048,17306
