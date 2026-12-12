@@ -2,6 +2,15 @@
 \documentclass[sigconf,10pt]{acmart}
 
 \usepackage{tikz}
+\usepackage{listings}
+\usepackage{stfloats}
+\lstdefinestyle{code}{basicstyle=\ttfamily\scriptsize, keywordstyle=\color{blue!60!black}\bfseries,
+  commentstyle=\color{black!55}, stringstyle=\color{green!40!black}, breaklines=true,
+  breakindent=2em, columns=fullflexible, keepspaces=true, frame=single, rulecolor=\color{black!25},
+  backgroundcolor=\color{black!3}, xleftmargin=3pt, xrightmargin=3pt, framesep=4pt, aboveskip=0pt, belowskip=0pt,
+  showstringspaces=false}
+\lstdefinelanguage{scalaish}{morekeywords={val,def,object,for,yield,private,if,else,new,case,class},
+  sensitive=true, morecomment=[l]{//}, morestring=[b]"}
 \usetikzlibrary{positioning,arrows.meta,fit}
 %% Let lines with long \texttt words stretch instead of running into the margin.
 \setlength{\emergencystretch}{1.5em}
@@ -22,15 +31,6 @@
 \setcounter{topnumber}{4}
 \setcounter{bottomnumber}{3}
 \setcounter{totalnumber}{6}
-
-\usepackage{fancyvrb}
-%% Dark "terminal" box for real output from our runs.
-\newsavebox{\termbox}
-\newenvironment{terminal}
-  {\VerbatimEnvironment\begin{lrbox}{\termbox}\begin{minipage}{0.94\linewidth}\color{white}%
-   \begin{Verbatim}[fontsize=\scriptsize]}
-  {\end{Verbatim}\end{minipage}\end{lrbox}%
-   \fcolorbox{black!85}{black!85}{\usebox{\termbox}}}
 
 %% Rights management: none (course report).
 \setcopyright{none}
@@ -58,14 +58,13 @@
 
 \renewcommand{\shortauthors}{Bonomolo and Johnson}
 
-
 \begin{abstract}
-  Chipyard is what Berkeley uses to build RISC-V chips, but it is really big. Chippy is a smaller
-  version of it that you can use piece by piece. For our project we added three things to Chippy:
-  running lots of simulations at the same time, simulating two chips that talk to each other, and
-  putting the chip on an FPGA. Running 24 simulations at once was about 14.5$\times$ faster than
-  running them one by one, two chips can send messages back and forth in 117 cycles, and the chip
-  fits on an Artix-7 FPGA at 50~MHz.
+  Chipyard is what Berkeley uses to build RISC-V chips, but it is really big and difficult to use on smaller projects. Chippy is a smaller
+  version of it that you can use piece by piece, with more limited fucntionality overall. For our project we added three things to Chippy to add additional functionality while maintaining its small size
+  (running lots of simulations at the same time, simulating two chips that talk to each other, and
+  putting the chip on an FPGA). By the end we found: running 24 simulations at once was about 14.5$\times$ faster than
+    running them one by one, two chips can now send messages back and forth in simulation, and the chip
+    fits on an Artix-7 FPGA with no additional hardware or setup.
 \end{abstract}
 
 \begin{teaserfigure}
@@ -88,8 +87,8 @@
     \foreach \n in {top, par, bot} \draw[->] (chippy.east) -- (\n.west);
     \node[font=\footnotesize\bfseries, above=1mm of top] {what we added};
   \end{tikzpicture}
-  \caption{Chippy is a smaller, modular part of Chipyard. We added three features to it: parallel
-    simulation, multi-chip simulation and FPGA emulation.}
+  \caption{Chippy is a smaller, modular part of Chipyard. We added three features to it (parallel
+    simulation, multi-chip simulation and FPGA emulation).}
   \Description{Chipyard drawn as a box with Chippy inside it, then an arrow to Chippy with three
     new boxes for parallel simulation, multi-chip simulation and FPGA emulation.}
   \label{fig:teaser}
@@ -99,7 +98,7 @@
 
 \section{Introduction}
 
-Chipyard is the tool Berkeley uses to build RISC-V chips. It works, but it is a large download: even a small
+Chipyard is the tool Berkeley uses to build RISC-V chips. It works, but it is a large download; even a small
 project has to install all of it and set up a big environment. Chippy is a smaller version of
 Chipyard where you only grab the parts you need, and you run things from Scala instead of
 Makefiles. Chippy was missing some features Chipyard has, so we added three of them:
@@ -114,168 +113,135 @@ Makefiles. Chippy was missing some features Chipyard has, so we added three of t
 
 Each one has its own example project in the Chippy repo, with tests you can run and the
 results we got. The rest of this report goes through each feature, shows some real runs, and
-then displays our findings.
+then displays our findings with additional notes on how to set up the project for yourself (this project is a fork of the Chippy repo).
 
 \section{Parallel Simulation}
 
-Normally you simulate one chip design at a time, which is slow if there are a lot of them.
+Normally you simulate one chip design at a time, which is slow if there are a lot of them and a lot of tests.
 Our version takes a list of chip designs and a list of programs and runs every program on every
 design, at once (Figure~\ref{fig:pipeline}). Each design only gets built a single time, and then all
-the programs run on that same build. Building a design with Verilator takes about a minute, but
-running one program on it is often just seconds.
+the programs run on that same build in a single core on a CPU. Building a design with Verilator takes about a minute, and sometimes more time than the tests itself, where
+running one program on it is often just seconds. For example, our cache sweep was 8 designs and
+29 programs, which is 232 simulations. One at a time that is about 9.6 hours of simulating, but
+with the sweep it finished in under 3 hours on a laptop.
 
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.9\textwidth]{pipeline.png}
-  \caption{How a sweep works.}
-  \Description{Four boxes: 8 chip designs, build each design once, run every program at the same time, one results table.}
+  \begin{tikzpicture}[
+      font=\sffamily,
+      sbox/.style={draw=black!40, line width=0.6pt, rounded corners=4pt, minimum width=39mm,
+        minimum height=17mm, align=center},
+      last/.style={sbox, draw={rgb,255:red,20;green,85;blue,127}, line width=0.8pt},
+      arr/.style={-{Latex[length=2.2mm]}, line width=0.8pt}]
+    \node[sbox] (a) at (0,0)    {\small\textbf{N chip designs}\\[1.2mm]{\footnotesize\color{black!65}each with different cache sizes}};
+    \node[sbox] (b) at (46mm,0) {\small\textbf{Build chips}\\[1.2mm]{\footnotesize\color{black!65}Verilator builds each design}};
+    \node[sbox] (c) at (92mm,0) {\small\textbf{Run every program}\\[1.2mm]{\footnotesize\color{black!65}many simulations in parallel}};
+    \node[last] (d) at (138mm,0) {\small\textbf{Compile results}\\[1.2mm]{\footnotesize\color{black!65}one table plus plots}};
+    \draw[arr] (a) -- (b); \draw[arr] (b) -- (c); \draw[arr] (c) -- (d);
+  \end{tikzpicture}
+  \caption{Parallel design architecture.}
+  \Description{Four boxes: N chip designs, build chips, run every program in parallel, compile results.}
   \label{fig:pipeline}
 \end{figure*}
 
 Each run gets its own folder with its log, and when everything is done the results go into one
-CSV and JSON file, and the plots get made from that. Every run is checked against Spike, so
+CSV and JSON file, and the plots get made from that, so even though things are happenign simultaneously, we can still analyze the results effectively and easily. Every run is checked against Spike, so
 a run only counts as passed if it actually ran the right program. You can set the amount of simulations
-being run, so it has the ability to work on a laptop or a big server. Using it is just a few lines of Scala
-(Figure~\ref{fig:code}).
+being run, so it has the ability to work on a laptop or a big server. The designs are just a few lines of Scala (Figure~\ref{fig:code}), and running them is one
+call to \texttt{Sweep.run} (Figure~\ref{fig:coderun}).
 
 \begin{figure}[H]
-  \centering
-\begin{terminal}
-val designs = Seq(
-  DesignPoint("baseline", CacheParams()),
-  DesignPoint("small-l1",
-    CacheParams(l1iWays = 2, l1dWays = 2)))
-val programs = Seq(
-  os.pwd / "hello.riscv",
-  os.pwd / "hello0.riscv")
+\begin{lstlisting}[style=code,language=scalaish,title={\scriptsize\texttt{ExampleSweep.scala}}]
+// cache sweep for part 2. l1 from 4k to 32k, l2 128k or 512k
+object PerfSweep {
+  // name, sets, ways
+  private val l1s = Seq(("4k", 32, 2), ("8k", 64, 2), ("16k", 64, 4), ("32k", 64, 8))
+  private val l2s = Seq(128, 512)
 
-val results = Sweep.run(designs, programs,
-  SweepOptions(
-    outDir = os.pwd / "build" / "my-sweep",
-    runParallelism = 8))
-\end{terminal}
-  \caption{Using it from Scala: list the designs and programs, and call \texttt{Sweep.run}.}
-  \Description{Scala code calling Sweep.run.}
+  val designs: Seq[DesignPoint] = for {
+    (l1Name, sets, ways) <- l1s
+    l2KB <- l2s
+  } yield DesignPoint(
+    s"l1-$l1Name-l2-${l2KB}k",
+    CacheParams(l1iSets = sets, l1iWays = ways, l1dSets = sets, l1dWays = ways, l2KB = l2KB, l2Ways = 4)
+  )
+\end{lstlisting}
+  \caption{Cache testing code we implemented with RocketChip designs
+  . 4 L1 sizes times 2 L2 sizes makes 8 chip designs.}
+  \Description{Scala code that builds 8 DesignPoints from a list of L1 and L2 sizes.}
   \label{fig:code}
 \end{figure}
 
+\begin{figure}[H]
+\begin{lstlisting}[style=code,language=scalaish,title={\scriptsize\texttt{BenchmarkSpec.scala}}]
+it("runs riscv-tests and Embench over the cache sweep") {
+  val programs = binaries("riscv-tests") ++ binaries("embench")
+  val results = Sweep.run(designs, programs, options("bench"))
+\end{lstlisting}
+\vspace{4pt}
+\begin{lstlisting}[style=code,language=bash,title={\scriptsize terminal}]
+./mill examples.parallel-sim.test -z "runs riscv-tests and Embench"
+\end{lstlisting}
+  \caption{This is how the testing suite runs. One call to \texttt{Sweep.run} runs every program on all 8 designs, and
+    this test is started with one command.}
+  \Description{The test code that calls Sweep.run, and the mill command that starts it.}
+  \label{fig:coderun}
+\end{figure}
+
 We tried 8 versions of the chip with different cache sizes and ran 29 benchmark programs on each
-one. Figure~\ref{fig:runlog} shows the end of one of those runs, and Figure~\ref{fig:table} shows
-part of the results table it goes into.
+one. Figure~\ref{fig:runlog} shows the log of one of those runs, and then the rows of the results
+table for that program on all 8 designs.
 
 \begin{figure}[H]
   \centering
-\begin{terminal}
-mcycle = 473446
-minstret = 171149
-Resetting chip for 10 ns
-PARSIM_CYCLES 1067423
-Test completed successfully.
-- Verilator: $finish at 2ms; walltime 142.942 s
-\end{terminal}
-  \caption{End of one simulation: rsort on the smallest cache design.}
+\includegraphics[width=\linewidth]{shot_runlog.png}
+  \caption{The log of one run (with rsort on the smallest cache design), then the rsort rows of the results table. Smaller caches take more cycles, but it always runs the same number of instructions.}
   \Description{Terminal output from one simulation run.}
   \label{fig:runlog}
 \end{figure}
 
-\begin{figure}[H]
-  \centering
-\begin{terminal}
-design           status  mcycle  minstret
-l1-4k-l2-128k    passed  473446  171149
-l1-8k-l2-128k    passed  317540  171149
-l1-16k-l2-128k   passed  201591  171149
-l1-32k-l2-128k   passed  178886  171149
-l1-32k-l2-512k   passed  178886  171149
-\end{terminal}
-  \caption{Part of the results table for rsort. Smaller caches take more cycles, but it always
-    runs the same number of instructions.}
-  \Description{A few rows from the results CSV.}
-  \label{fig:table}
-\end{figure}
-
-Before the benchmarks we also ran the 135 riscv-tests, which each check one instruction, on all 8
+Before the benchmarks we also ran the 135 official riscv-tests, which each check one instruction, on all 8
 designs (Figure~\ref{fig:isa}). That's 1,080 runs, and 1,072 passed. The 8 that failed are the same
-test on every design, and it's supposed to fail on this chip.
+test on every design, which is supposed to fail on this RocketChip.
 
 \begin{figure}[H]
   \centering
-\begin{terminal}
-design          test                          status  time (s)
-l1-4k-l2-128k   rv64mi-p-breakpoint           passed  0.34
-l1-4k-l2-128k   rv64mi-p-csr                  passed  0.60
-l1-4k-l2-128k   rv64mi-p-illegal              passed  0.56
-l1-4k-l2-128k   rv64mi-p-instret_overflow     passed  0.32
-l1-4k-l2-128k   rv64mi-p-ld-misaligned        passed  0.55
-l1-4k-l2-128k   rv64ui-p-ma_data              failed  0.05
-...
-total: 1072 passed, 8 failed
-\end{terminal}
-  \caption{A few of the riscv-tests runs. The only failure is ma\_data, which tests misaligned
-    memory accesses that this chip leaves to software.}
-  \Description{Rows from the riscv-tests sweep results.}
+\includegraphics[width=\linewidth]{shot_isa.png}
+  \caption{riscv-tests results. Only \texttt{ma\_data} fails, on every design, because this chip leaves misaligned accesses to software (intentional design by RocketChip).}  \Description{Rows from the riscv-tests sweep results.}
   \label{fig:isa}
 \end{figure}
 
-\section{Multi-Chip Simulation}
-
-Multi-Chip Simulation puts two chips in the same simulation (Figure~\ref{fig:twochips}). Each chip is a full RISC-V chip with
-its own cache and memory, and each one runs its own program (\texttt{chip0.riscv} and
-\texttt{chip1.riscv}). Each chip also has a small ``mailbox'' memory. When chip 0 writes to chip
-1's mailbox, the data goes over the link to chip 1, and chip 1 can just read it like normal memory. We wrote two test programs: \emph{ping-pong}, where the chips send numbers
-back and forth, and \emph{stream}, where chip 0 sends a 2~KB block of data. We can also change how
-many wires the link has, from 1 to 32. A run only passes if both chips finish their programs
-correctly, and it plugs into the parallel sweep, so we can run lots of two-chip designs at once. Figures~\ref{fig:pingpong} and~\ref{fig:stream} show the end
-of each test, and Figure~\ref{fig:fail} shows that a failure on either chip gets caught.
-
 \begin{figure*}[t]
   \centering
-  \includegraphics[width=0.9\textwidth]{two_chips.png}
-  \caption{Two chips connected by a link.}
+  \includegraphics[width=0.72\textwidth]{two_chips.png}
+  \caption{Chip communication architecture.}
   \Description{Chip 0 and chip 1, each with a mailbox, joined by a chip-to-chip link.}
   \label{fig:twochips}
 \end{figure*}
 
-\begin{figure}[tb]
+\section{Multi-Chip Simulation}
+
+Multi-Chip Simulation allows you to run two chips in the same simulation (Figure~\ref{fig:twochips}). Each chip is a full RISC-V chip with
+its own cache and memory, and each one runs its own program (\texttt{chip0.riscv} and
+\texttt{chip1.riscv}). What we built into each chip is a small ``mailbox'' memory with link communication. When chip 0 writes to chip
+1's mailbox, the data goes over the link to chip 1, and chip 1 can just read it like normal memory. We wrote two test programs: a ping-pong test where the chips send random numbers
+back and forth, and stream test where chip 0 sends a 2~KB block of data. The chip designs allowed us to also change how
+many wires the link has, from 1 to 32, easily. A run only passes if both chips finish their programs
+correctly, and it plugs into our parallel tests, so we can run lots of two-chip designs at once. Figure~\ref{fig:pingpong} shows
+the result of each test, and Figure~\ref{fig:fail} shows that a failure on either chip gets caught.
+
+\begin{figure}[H]
   \centering
-\begin{terminal}
-roundtrip_cycles = 117
-Resetting chip for 10 ns
-PARSIM_CYCLES 178058
-Test completed successfully.
-- Verilator: $finish at 356us; walltime 5.939 s
-\end{terminal}
-  \caption{End of a ping-pong run: a message there and back takes 117 cycles.}
+\includegraphics[width=\linewidth]{shot_pingpong.png}
+  \caption{Communicate and stream on the 32-wire link. This shows the testing and the cycle/stream times.}
   \Description{Terminal output from the two-chip ping-pong run.}
   \label{fig:pingpong}
 \end{figure}
 
-\begin{figure}[tb]
+\begin{figure}[H]
   \centering
-\begin{terminal}
-stream_cycles = 17306
-Resetting chip for 10 ns
-PARSIM_CYCLES 282859
-Test completed successfully.
-- Verilator: $finish at 566us; walltime 9.493 s
-\end{terminal}
-  \caption{End of a stream run with a 32-wire link: sending 2~KB and getting the answer back
-    takes 17,306 cycles.}
-  \Description{Terminal output from the two-chip stream run.}
-  \label{fig:stream}
-\end{figure}
-
-\begin{figure}[tb]
-  \centering
-\begin{terminal}
-Resetting chip for 10 ns
-*** FAILED *** (tohost = 3)
-*** FAILED *** (exit code = 3)
-%Error: SweepTestDriver.v:54: Verilog $stop
-sweep: simulator exited with code 1
-\end{terminal}
-  \caption{If either chip's program fails, the whole run fails. Here chip 1 exits with code 3 on
-    purpose.}
+\includegraphics[width=\linewidth]{shot_fail.png}
+  \caption{If one chip's program fails, then it all does (this shows this).}
   \Description{Terminal output from a two-chip run where one program fails.}
   \label{fig:fail}
 \end{figure}
@@ -284,7 +250,7 @@ sweep: simulator exited with code 1
 
 An FPGA is a chip you can rewire. We took the same RISC-V chip and added what a board needs: a
 clock, a reset button, memory, and a serial port to print text (Figure~\ref{fig:board}). We
-targeted the Arty A7-100T board, which has an Artix-7 FPGA. The chip's memory is built out of the
+targeted the Arty A7-100T board, which has an Artix-7 FPGA, as it is common in Berkeley Lab usage. The chip's memory is built out of the
 FPGA's block RAM, and the program gets loaded into it when the FPGA is programmed, so the chip
 starts running as soon as you press reset. Anything the program prints comes out over the serial
 port, which you can read on a PC over USB. We didn't have a board, so we tested the exact same design in
@@ -292,7 +258,7 @@ simulation with a fake PC reading the serial port (Figure~\ref{fig:hello}), then
 build it for the real chip. We also ran the riscv-tests on it the same way to make sure every
 instruction still works on the FPGA version.
 
-\begin{figure}[tb]
+\begin{figure}[H]
   \centering
   %% Same drawing as fpga_board.png, redrawn to fit one column.
   \begin{tikzpicture}[
@@ -320,35 +286,43 @@ instruction still works on the FPGA version.
   \label{fig:board}
 \end{figure}
 
-\begin{figure}[tb]
+\begin{figure}[H]
   \centering
-\begin{terminal}
-[uart] Hello world chip 0
-[tb] PASS: got "Hello world chip 0" after 87257 core cycles
-Tests: succeeded 2, failed 0
-\end{terminal}
+\includegraphics[width=\linewidth]{shot_hello.png}
   \caption{The FPGA design printing hello world in simulation.}
   \Description{Terminal output from the FPGA testbench.}
   \label{fig:hello}
 \end{figure}
 
-\section{Problems We Ran Into}
-
-\paragraph{Verilator.} Chippy's tests were set up for VCS, and the simulator crashed under
-Verilator before printing anything. We fixed it by having the simulator always load a file called
-\texttt{program.riscv} from its own folder, which is also what let us build each design only once.
-
-\paragraph{Fake passes.} In one early run some benchmarks said ``passed'' without actually running.
-Now every run also checks its instruction count against Spike (the official RISC-V simulator). If
-they don't match, the run fails.
-
-\paragraph{Fitting on the FPGA} The first FPGA build needed more than twice the chip. One cache
-memory was being built out of flip-flops instead of the FPGA's memory blocks. We rewrote it so
-Vivado recognized it, and it went from 226\% of the FPGA down to 55\% (Figure~\ref{fig:fpgafix}).
-
-\begin{figure}[tb]
+\begin{figure*}[t]
   \centering
-  \includegraphics[width=\linewidth]{fpga_fix.png}
+  \includegraphics[width=0.5\textwidth]{l1_l2.png}
+  \caption{Chip speed with varying cache sizes.}
+  \Description{Bar chart: 15.5 percent slower at 4 KB, 7.5 at 8 KB, 1.5 at 16 KB, about the same for both L2 sizes.}
+  \label{fig:l1l2}
+\end{figure*}
+
+\section{Problems We Encountered}
+
+Verilator: Chippy's tests were set up for VCS, and the simulator crashed under
+Verilator before printing anything, because the program loader read its input the way VCS passes
+it. We fixed it by having the simulator always load a file called \texttt{program.riscv} from its
+own folder, which is also what let us build each design only once. Luckily, Chippy already had a Verilator build, so we just needed to fix the tests.
+
+Fake passes: In one early run some benchmarks said ``passed'' after only a couple
+cycles, so they never really ran, but said they did and realized this when we saw the number of cycles in the data reports. We think the benchmark files were being rebuilt while the sweep
+was reading them, a problem we found is common with our test setup. Now every run also checks its instruction count against Spike (the official
+RISC-V simulator). The instruction count only depends on the program, not the caches, so if they
+don't match exactly, the run fails. That is how we know all 232 passes are real.
+
+Fitting on the FPGA: The first FPGA build needed more than twice the chip. One cache
+memory was being built out of flip-flops instead of the FPGA's memory blocks, because the generated
+Verilog wasn't written in a way Vivado recognizes. We rewrote it so Vivado recognized it, checked
+that it gives the same answers (a random test compared 149,098 reads with no mismatches), and it went from 226\% of the FPGA down to 55\% (Figure~\ref{fig:fpgafix}).
+
+\begin{figure}[H]
+  \centering
+  \includegraphics[width=0.7\linewidth]{fpga_fix.png}
   \caption{FPGA usage before and after the memory fix.}
   \Description{Bar chart: LUTs 226 to 55 percent, flip-flops 220 to 13 percent.}
   \label{fig:fpgafix}
@@ -358,105 +332,89 @@ Vivado recognized it, and it went from 226\% of the FPGA down to 55\% (Figure~\r
 
 \subsection{Cache sizes}
 
-Every one of the 232 benchmark runs passed and matched Spike. A 4~KB L1 cache made the chip about
+Every one of the 232 benchmark runs passed and matched Spike, which means the design is correct. A 4~KB L1 cache made the chip about
 16\% slower on average, and 16~KB was already almost as good as 32~KB (Figure~\ref{fig:l1l2}). A
-bigger L2 didn't help at all, because these programs are small enough to fit anyway. Some programs
-were hit a lot harder than others (Figure~\ref{fig:bench}), and
+bigger L2 didn't help at all, because these programs are small enough to fit anyway, which is something we should test for future work. Some programs
+were hit a lot harder than others which is visible in Figure~\ref{fig:bench}, and
 Figure~\ref{fig:benchrows} shows a few of the actual runs.
 
 \begin{figure}[H]
   \centering
-  \includegraphics[width=\linewidth]{l1_l2.png}
-  \caption{How much slower the chip is with a smaller L1 cache.}
-  \Description{Bar chart: 15.5 percent slower at 4 KB, 7.5 at 8 KB, 1.5 at 16 KB, about the same for both L2 sizes.}
-  \label{fig:l1l2}
-\end{figure}
-
-\begin{figure}[H]
-  \centering
   \includegraphics[width=0.7\linewidth]{benchmarks.png}
-  \caption{Programs hit hardest by a 4~KB L1.}
+  \caption{Programs speed on 4~KB L1.}
   \Description{Bar chart: rsort 2.65x and nsichneu 2.57x slower, others between 1.07x and 1.47x.}
   \label{fig:bench}
 \end{figure}
 
 \begin{figure}[H]
   \centering
-\begin{terminal}
-suite        program         status  mcycle    time (s)
-riscv-tests  dhrystone       passed  236843      16.65
-riscv-tests  spmv            passed  71039       33.33
-embench      cubic           passed  2224381    347.04
-embench      sglib-combined  passed  3427862    763.29
-embench      nsichneu        passed  10493084  1340.64
-\end{terminal}
-  \caption{Some of the benchmark runs on the 4~KB L1 design.}
+\includegraphics[width=\linewidth]{shot_benchrows.png}
+  \caption{Embench test runs on the 4~KB L1 design, with cycle count and seconds for each.}
   \Description{Rows from the benchmark sweep results.}
   \label{fig:benchrows}
 \end{figure}
 
 \subsection{Speedup}
 
-On a 96-core lab server, running 24 simulations at once was 14.5$\times$ faster than one at a time
-(Figure~\ref{fig:speedup}). It can't be a perfect 24$\times$ because you always have to wait for the
-slowest run. On a laptop it stopped at about 3$\times$. The whole benchmark sweep, 9.6 hours of
-simulation, finished in under an hour on the laptop.
+On a 48-core lab server we ran 48 simulations (8 designs and 6 programs). One at a time they took
+404 seconds, and running 24 at once was 14.5$\times$ faster (Figure~\ref{fig:speedup}). We found that it can't be
+a perfect 24$\times$ because you always have to wait for the slowest run, which takes 17 seconds by
+itself anyway. The runs also didn't slow each other down, and they gave the exact same cycle counts as
+on the laptop did.
+
+On a laptop it stopped at about 3$\times$. That test only had 12 programs, one of them took a
+quarter of the total time, and half of the laptop's cores are slower power-saving cores. This meant
+the whole benchmark sweep, 9.6 hours of simulation, finished in under an hour (58 minutes) on the
+laptop with 10 going at once.
 
 \begin{figure}[H]
   \centering
   \includegraphics[width=\linewidth]{speedup.png}
-  \caption{How much faster it gets with more simulations at once.}
+  \caption{Speed with more simulations on varying numbers of cores.}
   \Description{Line chart: server reaches 14.5x at 24, laptop levels off around 2.9x.}
   \label{fig:speedup}
 \end{figure}
 
-\subsection{Two chips}
-
-Wider links are faster (Figure~\ref{fig:chiplet}). With 32 wires a message there and back takes
-117 cycles, almost 7$\times$ faster than with 1 wire. The gain gets smaller as the link gets wider,
-because the rest of the path stays the same.
-
-\begin{figure*}[t]
+\begin{figure*}[b]
   \centering
-  \includegraphics[width=0.9\textwidth]{chiplet.png}
+  \includegraphics[width=0.78\textwidth]{chiplet.png}
   \caption{Link width vs. cycles.}
   \Description{Two bar charts: round trip 784, 231, 159, 117 cycles and 2 KB transfer 111298, 36619, 25024, 17306 cycles for 1, 4, 8, 32 wires.}
   \label{fig:chiplet}
 \end{figure*}
 
+\subsection{Two chips}
+
+Wider links tested faster (Figure~\ref{fig:chiplet}). With 1 wire a message there and back takes 784
+cycles, and with 32 wires it takes 117, which is nearly 7$\times$ faster. Sending around 2~KB is about 6$\times$
+faster too. Going from 1 to 4 wires helped results the most. After that the gain gets smaller, because the
+rest of the path (memory and link speed) takes the same time no matter
+how wide the link is.
+
 We ran all 8 two-chip designs at the same time with the parallel sweep, and all 16 runs passed
 (Figure~\ref{fig:chipletcsv}). The L1 size didn't matter at all, because messages skip the cache.
 
-\begin{figure}[tb]
+\begin{figure}[H]
   \centering
-\begin{terminal}
-design                 program   status  time (s)
-2chip-l1-4k-link-1     pingpong  passed  12.04
-2chip-l1-4k-link-1     stream    passed  40.02
-2chip-l1-4k-link-4     pingpong  passed  11.72
-2chip-l1-4k-link-4     stream    passed  25.04
-2chip-l1-4k-link-8     pingpong  passed  12.45
-2chip-l1-4k-link-8     stream    passed  20.34
-2chip-l1-4k-link-32    pingpong  passed  13.17
-2chip-l1-4k-link-32    stream    passed  20.77
-\end{terminal}
-  \caption{Half of the link width sweep (the 4~KB L1 designs). All 16 runs passed, and the 32~KB
-    L1 designs gave the exact same cycle counts.}
-  \Description{Rows from the link width sweep results.}
+\includegraphics[width=\linewidth]{shot_chipletcsv.png}
+  \caption{4~KB L1 results by link width (cycles per run). All 16 runs passed, and 32~KB L1 gave the same cycle counts.}  \Description{Rows from the link width sweep results.}
   \label{fig:chipletcsv}
 \end{figure}
 
 \subsection{FPGA}
 
-The FPGA version passes 174 of the 175 riscv-tests. The one that fails
-is supposed to: it tests misaligned memory accesses, which this chip leaves to software.
+The FPGA version passes 174 of the 175 riscv-tests. The one failing test
+is supposed to as it tests misaligned memory accesses, which this chip leaves to software (as guided by the RocketChip documentation).
 
-After the memory fix the design fits with room to spare and runs at 50~MHz
-(Figure~\ref{fig:fpgause}). We never got to try it on a real board.
+After the memory fix the design fits with room to spare for future features
+(Figure~\ref{fig:fpgause}). Block RAM is the most used part at 77\%, and most of it is the chip's
+256~KB of main memory, so a bigger memory would need the board's separate DDR memory. The
+floating-point unit is the biggest piece of the chip, at about 40\% of the logic. We never got to
+try it on a real board, but the same design passed every test in simulation.
 
-\begin{figure}[tb]
+\begin{figure}[H]
   \centering
-  \includegraphics[width=\linewidth]{fpga_use.png}
+  \includegraphics[width=0.85\linewidth]{fpga_use.png}
   \caption{How much of the FPGA the final design uses.}
   \Description{Bar chart: block RAM 77, LUTs 55, flip-flops 13, DSP 10 percent.}
   \label{fig:fpgause}
@@ -464,56 +422,52 @@ After the memory fix the design fits with room to spare and runs at 50~MHz
 
 \section{How to Run It}
 
-Everything runs from the top of the repo with a few commands (Figure~\ref{fig:howto}). You need
+Everything runs from the top of the forked repo with a few commands (Figure~\ref{fig:howto}). You need
 Java, Verilator, a RISC-V compiler and Spike installed first.
 
-\begin{figure}[tb]
-  \centering
-\begin{terminal}
-# setup (once)
+\begin{figure}[H]
+\begin{lstlisting}[style=code,language=bash]
+# setup
 git submodule update --init --recursive
 ./mill __.publishLocal
 
-# parallel simulation + cache sweep
+# parallel simulation testing
 examples/parallel-sim/software/benchmarks.sh
-./mill examples.parallel-sim.test \
-    -z "runs riscv-tests and Embench"
-./mill examples.parallel-sim.test \
-    -z "measures parallel speedup"
+./mill examples.parallel-sim.test -z "runs riscv-tests and Embench"
+./mill examples.parallel-sim.test -z "measures parallel speedup"
 
-# two chips
+# two chip communication testing
 examples/parallel-sim/software/multichip/build.sh
 ./mill examples.parallel-sim.test -z "Multi-chip"
 
-# fpga (simulated)
+# fpga simulation testing
 ./mill examples.fpga.test
-./mill -i examples.fpga.runMain \
-    examples.fpga.RunRiscvTests
-\end{terminal}
-  \caption{The commands to rerun everything in this report.}
+./mill -i examples.fpga.runMain examples.fpga.RunRiscvTests
+\end{lstlisting}
+  \caption{Every command to rerun our results (also in \texttt{explanations.md}).}
   \Description{Shell commands for each feature.}
   \label{fig:howto}
 \end{figure}
 
 \section{Conclusion}
 
-All three features work. Building each design once made sweeps cheap, and checking against Spike
-caught bad runs. What didn't get done: we only support two chips, we never ran on a real FPGA
+All three features are working. Building each design once makes testing quick and easy, and checking against Spike
+catches bad runs. What didn't get done---we only support two chips, we never ran on a real FPGA
 board, and we didn't compare our numbers against Chipyard. Next steps would be more chips, a real
 board, and trying other settings like the number of cores. All the commands to rerun everything
 are in Figure~\ref{fig:howto} and in the example projects' READMEs.
 
 \section{Team Roles}
 
-Henry built parallel simulation, the Verilator fix, the benchmarks, the cache sweep and multi-chip
-simulation. Evan built the FPGA version and the Vivado flow. We both worked on the report and the
-examples. Thanks to our mentor Rohan Kumar for the project idea and feedback, and to the course
-staff.
+Henry built parallel simulation, the benchmark setup and multi-chip
+simulation. Evan built the FPGA version, Vivado flow, and multi-chip simulation. We both worked on the report and the
+examples, and fixing bugs. Thanks to our mentor Rohan Kumar for the project idea and feedback, and to the course
+staff for their feedback and help.
 
 \section{Course Topics We Used}
 
-\paragraph{RTL flow and synthesis.} We used the whole flow from class: RTL simulation, and for the
-FPGA, synthesis, placement and routing. The memory fix showed that the tool only uses the FPGA's
+\paragraph{RTL flow and synthesis.} We used the whole flow from class (RTL simulation, and for the
+FPGA, synthesis, placement and routing). The memory fix showed that the tool only uses the FPGA's
 memory blocks if the Verilog is written the way it expects.
 
 \paragraph{Serialization.} The chip-to-chip link splits each message into pieces sent over a few
@@ -526,8 +480,7 @@ way to check that changing the cache doesn't change what the program does.
 \section{Course Feedback}
 
 The RTL flow, synthesis and equivalence checking lectures were the most useful. It would have
-helped to learn more about how simulators like Verilator work, FPGA flows, and running jobs in
-parallel. A lot of our time went into figuring out how Chipyard and Chippy fit together, so a short
+helped to learn more about how simulators like Verilator work, and FPGA flows. Also maybe some more knowledge on how to use external tools. A lot of our time went into figuring out how Chipyard and Chippy fit together, so a short
 walkthrough of a real codebase like this one would have saved us a lot of time. Overall the project
 was a good way to use what we learned in class on a real tool that other people are going to use.
 
