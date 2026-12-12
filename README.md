@@ -1,3 +1,5 @@
+# EECS 144 update descriptions in explanations.md
+
 # Chippy
 
 A mini, modular version of [Chipyard](https://github.com/ucb-bar/chipyard).

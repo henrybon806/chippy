@@ -1,10 +1,10 @@
 # Explanations
 
-Notes on what we added to Chippy, where the files are, and how to test each part.
+Notes on what we added to Chippy, where the files are located, and how testing works for each part.
 
 ## Setup
 
-You need java 17, verilator 5, dtc, a riscv gcc toolchain, and spike (with $RISCV pointing to it). Then run:
+Run these commands:
 
 ```bash
 git submodule update --init --recursive
@@ -17,7 +17,7 @@ Normally you run one chip simulation at a time, which is slow if you want to try
 
 We used it to try 8 different cache sizes on a bunch of benchmarks (riscv-tests and embench). Smaller L1 caches made some programs a lot slower, and the L2 size barely mattered. Running 24 sims at once was about 14x faster than running them one by one.
 
-Code is in examples/parallel-sim/src (Sweep.scala is the main part). Results and graphs are in examples/parallel-sim/results.
+Code is in examples/parallel-sim/src. Results and graphs are in examples/parallel-sim/results.
 
 ```bash
 ./mill examples.parallel-sim.test -z "should sweep"
@@ -43,15 +43,11 @@ examples/parallel-sim/software/multichip/build.sh
 
 ## FPGA
 
-This changes the rocket chip so it can go on an fpga (arty a7-100t). It uses the fpga's block ram as memory and prints over the uart. We didnt have a board, so it gets tested in a simulation of the fpga design. It passes 174 of 175 riscv-tests (the one that fails is expected), and vivado was able to build it at 50mhz.
+This changes the rocket chip so it can go on an fpga (arty a7-100t). It uses the fpga's block ram as memory and prints over the uart. We didnt have a board, so it gets tested in a simulation of the fpga design. It passes all expected riscv-tests, and vivado was able to build it.
 
-Code is in examples/fpga (src for the chisel, vsrc for verilog, vivado for the build scripts, software for the programs).
+Code is in examples/fpga.
 
 ```bash
 ./mill examples.fpga.test
 ./mill -i examples.fpga.runMain examples.fpga.RunRiscvTests
 ```
-
-## More
-
-Graphs and results are in the README in each example folder.
