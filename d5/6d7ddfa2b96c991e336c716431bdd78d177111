@@ -1,0 +1,23 @@
+README.md
+  h_50e16a38985105 1-2
+examples/parallel-sim/README.md
+  h_50e16a38985105 3,5,7,17
+  h_50e16a38985105 6
+examples/fpga/README.md
+  h_50e16a38985105 5
+  h_50e16a38985105 3
+explanations.md
+  h_50e16a38985105 3,7,46,53
+  h_50e16a38985105 20,48
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "d56d7ddfa2b96c991e336c716431bdd78d177111",
+  "prompts": {},
+  "humans": {
+    "h_50e16a38985105": {
+      "author": "Henry Bonomolo <hbono@berkeley.edu>"
+    }
+  }
+}
