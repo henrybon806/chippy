@@ -51,63 +51,63 @@ class MultiChipSpec extends AnyFunSpec {
   }
 
   private def counters(log: Path, name: String): Seq[Long] =
-    os.read.lines(log).flatMap(l => s"""^\\s*$name = (\\d+)\\s*$$""".r.findFirstMatchIn(l)).map(_.group(1).toLong)
+    os.read.lines(log).flatMap(line => s"""^\\s*$name = (\\d+)\\s*$$""".r.findFirstMatchIn(line)).map(_.group(1).toLong)
 
   describe("Multi-chip simulation") {
     it("passes messages between two chips over the link") {
       val pingpong = existing(benchDir / "multichip" / "pingpong")
-      val Seq(r) = Sweep.run(Seq(twoChips), Seq(pingpong), options("pingpong"))
-      assert(r.passed, s"${r.status.name} (${r.log})")
-      val text = os.read(r.log)
-      assert(text.contains("chip0: 16 round trips"), r.log.toString)
-      val roundTrip = r.metrics.get("roundtrip_cycles")
-      assert(roundTrip.exists(_ > 0), s"no roundtrip_cycles in ${r.log}")
+      val Seq(result) = Sweep.run(Seq(twoChips), Seq(pingpong), options("pingpong"))
+      assert(result.passed, s"${result.status.name} (${result.log})")
+      val text = os.read(result.log)
+      assert(text.contains("chip0: 16 round trips"), result.log.toString)
+      val roundTrip = result.metrics.get("roundtrip_cycles")
+      assert(roundTrip.exists(_ > 0), s"no roundtrip_cycles in ${result.log}")
       println(s"[multichip] ping-pong round trip: ${roundTrip.get} cycles")
     }
 
     it("runs a different benchmark on each chip, with the same cycle counts as one chip") {
       val qsort = benchDir / "riscv-tests" / "qsort.riscv"
       val rsort = benchDir / "riscv-tests" / "rsort.riscv"
-      val opts = options("pair")
-      val pair = workload(opts.outDir / "workloads" / "qsort-rsort", qsort, rsort)
-      val Seq(two) = Sweep.run(Seq(twoChips), Seq(pair), opts)
+      val runOptions = options("pair")
+      val pair = workload(runOptions.outDir / "workloads" / "qsort-rsort", qsort, rsort)
+      val Seq(two) = Sweep.run(Seq(twoChips), Seq(pair), runOptions)
       assert(two.passed, s"${two.status.name} (${two.log})")
       // each benchmark should take the same cycles as on one chip
-      val alone = Sweep.run(Seq(oneChip), Seq(qsort, rsort), opts.copy(outDir = opts.outDir / "one-chip"))
-      assert(alone.forall(_.passed), alone.map(r => s"${r.status.name} (${r.log})").mkString("\n"))
-      for (c <- Seq("mcycle", "minstret")) {
-        val together = counters(two.log, c).sorted
-        val separate = alone.flatMap(r => counters(r.log, c)).sorted
-        assert(together.size == 2 && together == separate, s"$c: two chips $together, one chip $separate")
+      val alone = Sweep.run(Seq(oneChip), Seq(qsort, rsort), runOptions.copy(outDir = runOptions.outDir / "one-chip"))
+      assert(alone.forall(_.passed), alone.map(result => s"${result.status.name} (${result.log})").mkString("\n"))
+      for (counter <- Seq("mcycle", "minstret")) {
+        val together = counters(two.log, counter).sorted
+        val separate = alone.flatMap(result => counters(result.log, counter)).sorted
+        assert(together.size == 2 && together == separate, s"$counter: two chips $together, one chip $separate")
       }
       println(s"[multichip] qsort and rsort on two chips: mcycle ${counters(two.log, "mcycle").mkString(", ")}, same as alone")
     }
 
     it("compares chiplet designs: link width and L1 size") {
-      val workloads = Seq("pingpong", "stream").map(w => existing(benchDir / "multichip" / w))
-      val opts = options("chiplet")
-      val results = Sweep.run(ChipletSweep.designs, workloads, opts)
+      val workloads = Seq("pingpong", "stream").map(name => existing(benchDir / "multichip" / name))
+      val runOptions = options("chiplet")
+      val results = Sweep.run(ChipletSweep.designs, workloads, runOptions)
       val failed = results.filterNot(_.passed)
-      assert(failed.isEmpty, failed.map(r => s"${r.design.name}/${r.binary.last}: ${r.status.name} (${r.log})").mkString("\n"))
+      assert(failed.isEmpty, failed.map(result => s"${result.design.name}/${result.binary.last}: ${result.status.name} (${result.log})").mkString("\n"))
       // round trip and stream cycles for each design
-      def metric(d: DesignPoint, workload: String, name: String) =
-        results.find(r => r.design == d && r.binary.last == workload).flatMap(_.metrics.get(name))
-          .getOrElse(fail(s"${d.name}/$workload printed no $name"))
-      val rows = ChipletSweep.designs.map { d =>
-        Seq(d.name, d.cache.l1dKB, d.linkBits, metric(d, "pingpong", "roundtrip_cycles"),
-          metric(d, "stream", "stream_bytes"), metric(d, "stream", "stream_cycles")).mkString(",")
+      def metric(design: DesignPoint, workload: String, name: String) =
+        results.find(result => result.design == design && result.binary.last == workload).flatMap(_.metrics.get(name))
+          .getOrElse(fail(s"${design.name}/$workload printed no $name"))
+      val rows = ChipletSweep.designs.map { design =>
+        Seq(design.name, design.cache.l1dKB, design.linkBits, metric(design, "pingpong", "roundtrip_cycles"),
+          metric(design, "stream", "stream_bytes"), metric(design, "stream", "stream_cycles")).mkString(",")
       }
       val csv = "design,l1_kb,link_bits,roundtrip_cycles,stream_bytes,stream_cycles\n" + rows.mkString("\n") + "\n"
-      os.write.over(opts.outDir / "chiplet.csv", csv)
+      os.write.over(runOptions.outDir / "chiplet.csv", csv)
       println(s"[chiplet]\n$csv")
     }
 
     it("fails the run when either chip's program fails") {
-      val opts = options("fail")
-      val bad = workload(opts.outDir / "workloads" / "exit0-exit3", parsimSoftware / "exit0.riscv", parsimSoftware / "exit3.riscv")
-      val Seq(r) = Sweep.run(Seq(twoChips), Seq(bad), opts)
-      assert(r.status == RunStatus.Failed, s"${r.status.name} (${r.log})")
-      assert(os.read(r.log).contains(s"${SweepHarness.failedTag} (exit code = 3)"), r.log.toString)
+      val runOptions = options("fail")
+      val failingPair = workload(runOptions.outDir / "workloads" / "exit0-exit3", parsimSoftware / "exit0.riscv", parsimSoftware / "exit3.riscv")
+      val Seq(result) = Sweep.run(Seq(twoChips), Seq(failingPair), runOptions)
+      assert(result.status == RunStatus.Failed, s"${result.status.name} (${result.log})")
+      assert(os.read(result.log).contains(s"${SweepHarness.failedTag} (exit code = 3)"), result.log.toString)
     }
   }
 }

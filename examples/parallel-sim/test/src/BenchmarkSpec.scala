@@ -38,7 +38,7 @@ class BenchmarkSpec extends AnyFunSpec {
   private def designs: Seq[DesignPoint] = env("PARSIM_DESIGNS") match {
     case Some(list) =>
       val names = list.split(",").map(_.trim).toSet
-      PerfSweep.designs.filter(d => names(d.name))
+      PerfSweep.designs.filter(design => names(design.name))
     case None => PerfSweep.designs
   }
 
@@ -48,13 +48,13 @@ class BenchmarkSpec extends AnyFunSpec {
   // instruction count from spike, to check against
   private def spikeMinstret(binary: Path): Long = {
     val spike = env("SPIKE").orElse(env("RISCV").map(_ + "/bin/spike")).getOrElse("spike")
-    val out = os.proc(spike, "--isa=rv64gc", binary).call(check = false, mergeErrIntoOut = true, timeout = 5.minutes.toMillis).out.text()
-    """(?m)^minstret = (\d+)\s*$""".r.findFirstMatchIn(out).map(_.group(1).toLong)
-      .getOrElse(fail(s"spike printed no minstret for $binary:\n$out"))
+    val spikeOutput = os.proc(spike, "--isa=rv64gc", binary).call(check = false, mergeErrIntoOut = true, timeout = 5.minutes.toMillis).out.text()
+    """(?m)^minstret = (\d+)\s*$""".r.findFirstMatchIn(spikeOutput).map(_.group(1).toLong)
+      .getOrElse(fail(s"spike printed no minstret for $binary:\n$spikeOutput"))
   }
 
   private def failures(results: Seq[RunResult]) =
-    results.filterNot(_.passed).map(r => s"${r.design.name}/${Sweep.binaryName(r.binary)}: ${r.status.name} (${r.log})")
+    results.filterNot(_.passed).map(result => s"${result.design.name}/${Sweep.binaryName(result.binary)}: ${result.status.name} (${result.log})")
 
   describe("Part 2") {
     it("passes the riscv-tests ISA tests on every design") {
@@ -62,10 +62,10 @@ class BenchmarkSpec extends AnyFunSpec {
       // rocket traps on misaligned loads so this one always fails
       val expectedFailures = Set("rv64ui-p-ma_data")
       val (xfail, unexpected) = results.filter(_.status != RunStatus.Passed)
-        .partition(r => expectedFailures(Sweep.binaryName(r.binary)))
+        .partition(result => expectedFailures(Sweep.binaryName(result.binary)))
       assert(unexpected.isEmpty, failures(unexpected).mkString("\n"))
-      val xpass = results.filter(r => expectedFailures(Sweep.binaryName(r.binary)) && r.status == RunStatus.Passed)
-      assert(xpass.isEmpty, s"expected failures now pass: ${xpass.map(r => s"${r.design.name}/${Sweep.binaryName(r.binary)}").mkString(", ")}")
+      val unexpectedPasses = results.filter(result => expectedFailures(Sweep.binaryName(result.binary)) && result.status == RunStatus.Passed)
+      assert(unexpectedPasses.isEmpty, s"expected failures now pass: ${unexpectedPasses.map(result => s"${result.design.name}/${Sweep.binaryName(result.binary)}").mkString(", ")}")
       println(s"[isa] ${results.count(_.status == RunStatus.Passed)} passed, ${xfail.size} expected failures (${expectedFailures.mkString(", ")})")
     }
 
@@ -74,12 +74,12 @@ class BenchmarkSpec extends AnyFunSpec {
       val results = Sweep.run(designs, programs, options("bench"))
       assert(failures(results).isEmpty, failures(results).mkString("\n"))
       // also check the counters printed and the instruction count matches spike
-      val reference = programs.filterNot(p => noCounters(Sweep.binaryName(p))).map(p => p -> spikeMinstret(p)).toMap
-      val wrong = results.flatMap { r =>
-        reference.get(r.binary).flatMap { expected =>
-          r.metrics.get("minstret") match {
-            case None                        => Some(s"${r.design.name}/${Sweep.binaryName(r.binary)}: printed no counters (${r.log})")
-            case Some(n) if n != expected    => Some(s"${r.design.name}/${Sweep.binaryName(r.binary)}: minstret $n, spike $expected (${r.log})")
+      val reference = programs.filterNot(program => noCounters(Sweep.binaryName(program))).map(program => program -> spikeMinstret(program)).toMap
+      val wrong = results.flatMap { result =>
+        reference.get(result.binary).flatMap { expected =>
+          result.metrics.get("minstret") match {
+            case None                        => Some(s"${result.design.name}/${Sweep.binaryName(result.binary)}: printed no counters (${result.log})")
+            case Some(n) if n != expected    => Some(s"${result.design.name}/${Sweep.binaryName(result.binary)}: minstret $n, spike $expected (${result.log})")
             case _                           => None
           }
         }
@@ -91,28 +91,28 @@ class BenchmarkSpec extends AnyFunSpec {
     it("measures parallel speedup") {
       // PARSIM_SPEEDUP_PROGRAMS and PARSIM_SPEEDUP_DESIGNS change what runs
       val programs = env("PARSIM_SPEEDUP_PROGRAMS").map(_.split(",").toSeq.map(_.trim))
-        .getOrElse(PerfSweep.speedupPrograms).map(p => benchDir / os.RelPath(s"$p.riscv"))
+        .getOrElse(PerfSweep.speedupPrograms).map(program => benchDir / os.RelPath(s"$program.riscv"))
       val speedupDesigns = env("PARSIM_SPEEDUP_DESIGNS") match {
         case Some("all") => PerfSweep.designs
-        case Some(list)  => val names = list.split(",").map(_.trim).toSet; PerfSweep.designs.filter(d => names(d.name))
+        case Some(list)  => val names = list.split(",").map(_.trim).toSet; PerfSweep.designs.filter(design => names(design.name))
         case None        => Seq(PerfSweep.reference)
       }
-      programs.foreach(p => assume(os.exists(p), s"$p is missing: run software/benchmarks.sh"))
+      programs.foreach(program => assume(os.exists(program), s"$program is missing: run software/benchmarks.sh"))
       val levels = env("PARSIM_SPEEDUP_LEVELS").map(_.split(",").toSeq.map(_.trim.toInt))
         .getOrElse(Seq(1, 2, 4, 6, 8, 10, 12))
       val base = options("speedup")
       // build first so only the runs get timed
       Sweep.run(speedupDesigns, programs.take(1), base.copy(outDir = base.outDir / "warmup"))
-      val rows = levels.map { p =>
+      val rows = levels.map { parallelism =>
         val start = System.nanoTime()
-        val results = Sweep.run(speedupDesigns, programs, base.copy(outDir = base.outDir / s"p$p", runParallelism = p))
+        val results = Sweep.run(speedupDesigns, programs, base.copy(outDir = base.outDir / s"p$parallelism", runParallelism = parallelism))
         val wall = (System.nanoTime() - start) / 1e9
         assert(failures(results).isEmpty, failures(results).mkString("\n"))
-        (p, wall, results.map(_.wallSeconds).sum)
+        (parallelism, wall, results.map(_.wallSeconds).sum)
       }
-      val t1 = rows.head._2
+      val oneAtATime = rows.head._2
       val csv = "parallelism,wall_seconds,sum_run_seconds,speedup\n" +
-        rows.map { case (p, wall, sum) => f"$p,$wall%.2f,$sum%.2f,${t1 / wall}%.3f" }.mkString("\n") + "\n"
+        rows.map { case (parallelism, wall, sum) => f"$parallelism,$wall%.2f,$sum%.2f,${oneAtATime / wall}%.3f" }.mkString("\n") + "\n"
       os.write.over(base.outDir / "speedup.csv", csv, createFolders = true)
       println(s"[speedup]\n$csv")
     }

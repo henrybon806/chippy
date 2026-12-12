@@ -22,10 +22,10 @@ class ParallelSimSpec extends AnyFunSpec {
 
   describe("ParallelSim") {
     it("should generate valid System Verilog for every design point") {
-      ExampleSweep.designs.foreach { d =>
+      ExampleSweep.designs.foreach { design =>
         ChiselStage.emitSystemVerilogFile(
-          new SimTop()(d.params),
-          args = Array("--target-dir", (buildRoot / "elaborate" / d.name).toString)
+          new SimTop()(design.params),
+          args = Array("--target-dir", (buildRoot / "elaborate" / design.name).toString)
         )
       }
     }
@@ -56,14 +56,14 @@ class ParallelSimSpec extends AnyFunSpec {
       // PARSIM_BINARIES: list of binaries to run instead
       val binaries = sys.env.get("PARSIM_BINARIES").filter(_.nonEmpty) match {
         case Some(list) => list.split(",").toSeq.map(_.trim).filter(_.nonEmpty).map(os.Path(_))
-        case None       => ExampleSweep.programs.map(p => softwareDir / s"$p.riscv")
+        case None       => ExampleSweep.programs.map(program => softwareDir / s"$program.riscv")
       }
 
       // PARSIM_DESIGNS: list of designs to run
       val designs = sys.env.get("PARSIM_DESIGNS").filter(_.nonEmpty) match {
         case Some(list) =>
           val names = list.split(",").map(_.trim).toSet
-          ExampleSweep.designs.filter(d => names(d.name))
+          ExampleSweep.designs.filter(design => names(design.name))
         case None => ExampleSweep.designs
       }
       val plusArgs = sys.env.get("PARSIM_PLUSARGS").toSeq.flatMap(_.split("\\s+")).filter(_.nonEmpty)
@@ -74,7 +74,7 @@ class ParallelSimSpec extends AnyFunSpec {
       assert(os.exists(options.outDir / "results.csv"))
       assert(os.exists(options.outDir / "results.json"))
       val failed = results.filterNot(_.passed)
-      assert(failed.isEmpty, failed.map(r => s"${r.design.name}/${r.binary.last}: ${r.status.name} (${r.log})").mkString("\n"))
+      assert(failed.isEmpty, failed.map(result => s"${result.design.name}/${result.binary.last}: ${result.status.name} (${result.log})").mkString("\n"))
       assert(results.forall(_.cycles.exists(_ > 0)))
     }
   }

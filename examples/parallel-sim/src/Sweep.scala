@@ -75,12 +75,12 @@ object Sweep {
     require(binaries.nonEmpty, "no binaries")
     val dupDesigns = designs.groupBy(_.name).collect { case (n, ds) if ds.size > 1 => n }
     require(dupDesigns.isEmpty, s"design names must be unique: ${dupDesigns.mkString(", ")}")
-    val dupBinaries = binaries.groupBy(binaryName).collect { case (n, bs) if bs.size > 1 => n }
+    val dupBinaries = binaries.groupBy(binaryName).collect { case (name, copies) if copies.size > 1 => name }
     require(dupBinaries.isEmpty, s"binary names must be unique: ${dupBinaries.mkString(", ")}")
-    binaries.foreach { b =>
+    binaries.foreach { binary =>
       require(
-        os.exists(b),
-        s"$b does not exist. You may have to run `make` in examples/software/ to build it first"
+        os.exists(binary),
+        s"$binary does not exist. You may have to run `make` in examples/software/ to build it first"
       )
     }
     // multi chip designs take folders not binaries so dont mix them
@@ -89,9 +89,9 @@ object Sweep {
     val chips = chipCounts.head
     if (chips > 1) {
       require(!options.fast, "multi-chip designs need fast = false: +loadmem would load one binary into every chip")
-      binaries.foreach { b =>
-        (0 until chips).map(i => b / MultiChip.programFile(i)).foreach { f =>
-          require(os.isFile(f), s"$f does not exist: a $chips-chip workload is a directory with chip0.riscv to chip${chips - 1}.riscv")
+      binaries.foreach { folder =>
+        (0 until chips).map(i => folder / MultiChip.programFile(i)).foreach { file =>
+          require(os.isFile(file), s"$file does not exist: a $chips-chip workload is a directory with chip0.riscv to chip${chips - 1}.riscv")
         }
       }
     }
@@ -117,7 +117,7 @@ object Sweep {
     val sweepStart = System.nanoTime()
     try {
       val perDesign: Seq[Future[Seq[RunResult]]] = designs.map { design =>
-        Future { val t = now(); (t, build(design, options)) }(buildEc).flatMap { case (buildStart, built) =>
+        Future { val startTime = now(); (startTime, build(design, options)) }(buildEc).flatMap { case (buildStart, built) =>
           val runs = binaries.map { binary =>
             built match {
               case Right((sim, buildSeconds)) =>
@@ -164,7 +164,7 @@ object Sweep {
       .getInstance("SHA-256")
       .digest(spec.getBytes("UTF-8"))
       .take(6)
-      .map(b => f"${b & 0xff}%02x")
+      .map(byte => f"${byte & 0xff}%02x")
       .mkString
   }
 
@@ -198,7 +198,7 @@ object Sweep {
 
       val sources = SimScripts.sourceFiles(rtlDir, options.assertions)
       // use relative paths so spaces in the path dont break the build
-      val rel = (p: Path) => p.relativeTo(simDir).toString
+      val rel = (path: Path) => path.relativeTo(simDir).toString
       // dramsim2 only needed in fast mode
       val dramsimSources = options.backend match {
         case Backend.Verilator(_, dramsim2) if options.fast =>
@@ -206,7 +206,7 @@ object Sweep {
             throw new IllegalArgumentException("a fast Verilator sweep needs Backend.Verilator(dramsim2 = Some(<DRAMSim2 checkout>))")
           )
           os.symlink(simDir / "DRAMSim2", dir)
-          os.list(dir).filter(p => p.ext == "cpp" && p.last != "TraceBasedSim.cpp").map(p => s"DRAMSim2/${p.last}")
+          os.list(dir).filter(file => file.ext == "cpp" && file.last != "TraceBasedSim.cpp").map(file => s"DRAMSim2/${file.last}")
         case _ => Nil
       }
       os.write.over(simDir / "sourceFiles.F", (sources.map(rel) ++ dramsimSources).mkString("\n"))
@@ -295,19 +295,19 @@ object Sweep {
       case Some(code) =>
         val cycles = text.linesIterator
           .collectFirst {
-            case l if l.trim.startsWith(SweepHarness.cyclesTag) =>
-              l.trim.stripPrefix(SweepHarness.cyclesTag).trim.toLongOption
+            case line if line.trim.startsWith(SweepHarness.cyclesTag) =>
+              line.trim.stripPrefix(SweepHarness.cyclesTag).trim.toLongOption
           }
           .flatten
-        val ok = code == 0 &&
+        val passed = code == 0 &&
           text.contains(SweepHarness.successTag) &&
           !text.contains(SweepHarness.failedTag)
-        if (ok) (RunStatus.Passed, cycles) else (RunStatus.Failed, None)
+        if (passed) (RunStatus.Passed, cycles) else (RunStatus.Failed, None)
     }
     log(
       f"[${design.name}] ${binaryName(binary)}: ${status.name}" +
-        cycles.map(c => s", $c cycles").getOrElse("") +
-        metrics.get("mcycle").map(c => s", mcycle $c").getOrElse("") + f" ($wallSeconds%.1f s)"
+        cycles.map(count => s", $count cycles").getOrElse("") +
+        metrics.get("mcycle").map(count => s", mcycle $count").getOrElse("") + f" ($wallSeconds%.1f s)"
     )
     RunResult(design, binary, status, cycles, buildSeconds, wallSeconds, simLog, metrics, runStart = runStart)
   }
@@ -327,46 +327,46 @@ object Sweep {
   private def metricNames(results: Seq[RunResult]): Seq[String] =
     results.flatMap(_.metrics.keys).distinct.sorted
 
-  private def rowColumns(r: RunResult, metrics: Seq[String]): Seq[(String, String)] =
-    Seq("design" -> r.design.name) ++
-      r.design.columns ++
+  private def rowColumns(result: RunResult, metrics: Seq[String]): Seq[(String, String)] =
+    Seq("design" -> result.design.name) ++
+      result.design.columns ++
       Seq(
-        "suite" -> suiteName(r.binary),
-        "binary" -> binaryName(r.binary),
-        "status" -> r.status.name,
-        "cycles" -> r.cycles.map(_.toString).getOrElse("")
+        "suite" -> suiteName(result.binary),
+        "binary" -> binaryName(result.binary),
+        "status" -> result.status.name,
+        "cycles" -> result.cycles.map(_.toString).getOrElse("")
       ) ++
-      metrics.map(m => m -> r.metrics.get(m).map(_.toString).getOrElse("")) ++
+      metrics.map(metric => metric -> result.metrics.get(metric).map(_.toString).getOrElse("")) ++
       Seq(
-        "build_seconds" -> f"${r.buildSeconds}%.2f",
-        "wall_seconds" -> f"${r.wallSeconds}%.2f",
-        "build_start" -> f"${r.buildStart}%.3f",
-        "run_start" -> f"${r.runStart}%.3f",
-        "log" -> r.log.toString
+        "build_seconds" -> f"${result.buildSeconds}%.2f",
+        "wall_seconds" -> f"${result.wallSeconds}%.2f",
+        "build_start" -> f"${result.buildStart}%.3f",
+        "run_start" -> f"${result.runStart}%.3f",
+        "log" -> result.log.toString
       )
 
   def writeCsv(path: Path, results: Seq[RunResult]): Unit = {
     def quote(s: String) =
-      if (s.exists(c => c == ',' || c == '"' || c == '\n')) "\"" + s.replace("\"", "\"\"") + "\"" else s
+      if (s.exists(char => char == ',' || char == '"' || char == '\n')) "\"" + s.replace("\"", "\"\"") + "\"" else s
     val metrics = metricNames(results)
     val header = rowColumns(results.head, metrics).map(_._1)
-    val rows = results.map(r => rowColumns(r, metrics).map(c => quote(c._2)).mkString(","))
+    val rows = results.map(result => rowColumns(result, metrics).map(column => quote(column._2)).mkString(","))
     os.write.over(path, (header.mkString(",") +: rows).mkString("", "\n", "\n"), createFolders = true)
   }
 
   private def jsonString(s: String): String = {
-    val sb = new StringBuilder("\"")
+    val builder = new StringBuilder("\"")
     s.foreach {
-      case '"'          => sb ++= "\\\""
-      case '\\'         => sb ++= "\\\\"
-      case '\n'         => sb ++= "\\n"
-      case '\r'         => sb ++= "\\r"
-      case '\t'         => sb ++= "\\t"
-      case c if c < ' ' => sb ++= f"\\u${c.toInt}%04x"
-      case c            => sb += c
+      case '"'          => builder ++= "\\\""
+      case '\\'         => builder ++= "\\\\"
+      case '\n'         => builder ++= "\\n"
+      case '\r'         => builder ++= "\\r"
+      case '\t'         => builder ++= "\\t"
+      case char if char < ' ' => builder ++= f"\\u${char.toInt}%04x"
+      case char         => builder += char
     }
-    sb += '"'
-    sb.toString
+    builder += '"'
+    builder.toString
   }
 
   def writeJson(path: Path, results: Seq[RunResult], options: SweepOptions, sweepSeconds: Double): Unit = {
@@ -376,10 +376,10 @@ object Sweep {
       "l1i_sets", "l1i_ways", "l1i_kb", "l1d_sets", "l1d_ways", "l1d_kb",
       "l2_kb", "l2_ways", "cycles", "build_seconds", "wall_seconds", "build_start", "run_start"
     ) ++ metrics
-    def value(k: String, v: String) =
-      if (numeric(k)) (if (v.isEmpty) "null" else v) else jsonString(v)
-    val rows = results.map { r =>
-      rowColumns(r, metrics).map { case (k, v) => s"${jsonString(k)}: ${value(k, v)}" }.mkString("    {", ", ", "}")
+    def jsonValue(key: String, value: String) =
+      if (numeric(key)) (if (value.isEmpty) "null" else value) else jsonString(value)
+    val rows = results.map { result =>
+      rowColumns(result, metrics).map { case (key, value) => s"${jsonString(key)}: ${jsonValue(key, value)}" }.mkString("    {", ", ", "}")
     }
     val json =
       s"""{
@@ -420,7 +420,7 @@ object SimScripts {
   ): Seq[Path] =
     os.walk(sourceDir)
       .filter(os.isFile)
-      .filter(p => extensions.exists(p.last.endsWith))
+      .filter(file => extensions.exists(file.last.endsWith))
       .filter { p =>
         val rel = p.relativeTo(sourceDir)
         assertions || !(rel.segments.headOption.contains("verification") || p.last.startsWith("layers-"))
@@ -428,7 +428,7 @@ object SimScripts {
 
   // writes the script that compiles the simulator
   def writeBuildScript(path: Path, backend: Backend, simDir: Path, incDirs: Seq[String]): Unit = {
-    val cIncludes = incDirs.flatMap(d => Seq(s" -I$d", s" -I../$d")).mkString("")
+    val cIncludes = incDirs.flatMap(incDir => Seq(s" -I$incDir", s" -I../$incDir")).mkString("")
     val sourceList = "sourceFiles.F"
     val body = backend match {
       case Backend.Verilator(jobs, _) =>
@@ -444,7 +444,7 @@ object SimScripts {
            |  --assert \\
            |  --timing \\
            |  --timescale 1ns/10ps \\
-           |  --max-num-width 1048576 \\${incDirs.map(d => s"\n  +incdir+$d \\").mkString("")}
+           |  --max-num-width 1048576 \\${incDirs.map(incDir => s"\n  +incdir+$incDir \\").mkString("")}
            |  --vpi \\
            |  +define+VERILATOR \\
            |  -Wno-fatal \\
@@ -465,7 +465,7 @@ object SimScripts {
            |  -timescale=1ns/10ps -quiet -q +rad +vcs+lic+wait +vc+list \\
            |  -f ${sourceList} -sverilog +systemverilogext+.sv+.svi+.svh+.svt -assert svaext +libext+.sv +v2k +verilog2001ext+.v95+.vt+.vp +libext+.v \\
            |  -debug_pp \\
-           |  -top SimTop \\${incDirs.map(d => s"\n  +incdir+$d \\").mkString("")}
+           |  -top SimTop \\${incDirs.map(incDir => s"\n  +incdir+$incDir \\").mkString("")}
            |  +define+VCS +define+FSDB +define+RANDOMIZE_MEM_INIT +define+RANDOMIZE_REG_INIT +define+RANDOMIZE_GARBAGE_ASSIGN +define+RANDOMIZE_INVALID_ASSIGN \\
            |  -o simulation -Mdir=vcs-sources
            |""".stripMargin

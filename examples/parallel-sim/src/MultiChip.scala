@@ -39,8 +39,8 @@ class WithChipLink(chipId: Int, nChips: Int, linkBits: Int = 32)
         up(SerialTLKey) :+ SerialTLParams(
           manager = Some(
             SerialTLManagerParams(
-              memParams = (0 until nChips).filter(_ != chipId).map { c =>
-                ManagerRAMParams(address = MultiChip.mailboxBase(c), size = MultiChip.mailboxBytes)
+              memParams = (0 until nChips).filter(_ != chipId).map { otherChip =>
+                ManagerRAMParams(address = MultiChip.mailboxBase(otherChip), size = MultiChip.mailboxBytes)
               },
               totalIdBits = 4,
               slaveWhere = SBUS
@@ -117,7 +117,7 @@ class MultiChipTestHarness(chips: Seq[Parameters]) extends RawModule {
 
     // pass when both chips pass, fail on the first failure
     val exits = tops.map(_._2)
-    val failed = exits.map(e => e(0) && e =/= 1.U)
+    val failed = exits.map(exit => exit(0) && exit =/= 1.U)
     val allPassed = exits.map(_ === 1.U).reduce(_ && _)
     io.exit := Mux(failed.reduce(_ || _), PriorityMux(failed, exits), Mux(allPassed, 1.U, 0.U))
     io.success := allPassed
